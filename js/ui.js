@@ -3598,7 +3598,13 @@
       var x = citeste(rad); if (!x) return false;
       return zecConfirma(rad).then(function (ok) {
         if (!ok) return false;
-        return L.salveazaCmr(x).then(function (s) { c = s; salvat = true; toast('CMR salvat: ' + s.de + ' (' + s.nc.join(', ') + ').', 'bun'); if (apoi) apoi(s); return apoi ? null : false; }, function (e) {
+        return L.salveazaCmr(x).then(function (s) {
+          c = s; salvat = true;
+          /* la salvarea CMR-ului comenzile lui Terminata devin Incarcate (cele deja incarcate raman cum sunt) */
+          return cmrIncarca(s).then(function (text) { toast('CMR salvat: ' + s.de + ' (' + s.nc.join(', ') + ').' + text, 'bun'); }, function (e2) {
+            toast('CMR salvat, dar comenzile nu au putut fi marcate ca încărcate (' + (e2 && e2.message ? e2.message : 'eroare') + ').', 'rau');
+          }).then(function () { if (apoi) apoi(s); return apoi ? null : false; });
+        }, function (e) {
           /* tiparirea nu se blocheaza daca salvarea nu merge (ex. regulile Firebase nepublicate) */
           if (!apoi) throw e;
           toast('CMR-ul nu a putut fi salvat (' + (e && e.message ? e.message : 'eroare') + '). Îl tipăresc oricum.', 'rau'); apoi(x); return null;
@@ -3617,6 +3623,59 @@
       /* un singur buton: salveaza, deschide emailul pregatit pentru clientul CMR-ului, apoi fereastra de tiparire */
       { t: 'Salvează, tipărește și email', cls: 'pri', fn: function (rad) { return salveaza(rad, function (s) { emailCmr(s); setTimeout(function () { tiparesteCmr(s); }, 400); }); } }])
     });
+  }
+  /* Comenzile unui CMR salvat devin Incarcate: doar cele Terminata si inca neincarcate. Intoarce textul pentru mesaj. */
+  function cmrIncarca(s) {
+    var numere = {}; (s.n || []).forEach(function (n) { numere[n] = 1; });
+    var ale = SC.comenzi.filter(function (o) { return numere[o.n]; });
+    var deMarcat = ale.filter(function (o) { return o.st === ST.TER && o.inc !== 'DA'; });
+    var neterminate = ale.filter(function (o) { return o.inc !== 'DA' && o.st !== ST.TER && o.st !== ST.ANU; });
+    var nota = neterminate.length ? ' ' + (neterminate.length === 1 ? 'Comanda ' + neterminate[0].nc + ' nu este Terminata și a rămas neîncărcată.' : neterminate.length + ' comenzi nu sunt Terminata și au rămas neîncărcate (' + neterminate.map(function (o) { return o.nc; }).join(', ') + ').') : '';
+    if (!deMarcat.length) return Promise.resolve(nota);
+    var acum = SC.dtAcum(), cine = SC.store.user ? SC.store.user.nume : '?';
+    return L.modifica(deMarcat.map(function (d) {
+      return { n: d.n, fn: function (o) {
+        if (o.st !== ST.TER || o.inc === 'DA') return;
+        o.inc = 'DA'; o.di = acum; o.se = cine;
+        /* comanda plecata inainte in bucati: ce a ramas pleaca acum */
+        var plecate = L.partiPlecate(o), sp;
+        if (plecate.length) { sp = L.partiSuma(plecate); o.pt = plecate.concat([{ na: o.na || '', nt: o.nt || '', d: '', di: acum, pr: Math.max(0, (+o.pr || 0) - sp.pr), am: Math.max(0, (+o.am || 0) - sp.am), se: cine, f: 1 }]); }
+      } };
+    }), 'CMR ' + s.cl + ' → ' + s.de + ': ' + nCom(deMarcat.length) + (deMarcat.length === 1 ? ' marcată' : ' marcate') + ' ca încărcate la salvarea CMR-ului', { cuText: true }).then(function () {
+      return ' ' + (deMarcat.length === 1 ? 'Comanda a fost marcată' : nCom(deMarcat.length) + ' au fost marcate') + ' ca încărcate.' + nota;
+    });
+  }
+  /* ---- Reclamatii pe email: acelasi principiu ca la CMR (adrese pe client, din Administrare; emailul se deschide pregatit) ---- */
+  function adreseRecl(client) {
+    var e = (SC.config.reclEmail || {})[String(client || '').toUpperCase()];
+    if (e && e.catre) return { catre: e.catre, copie: e.copie || '' };
+    return { catre: SC.config.reclCatre || '', copie: SC.config.reclCopie || '' };
+  }
+  function emailRecl(r, li, art) {
+    var cl = String(r.cl || '').toUpperCase(), a = adreseRecl(cl);
+    if (!a.catre) {
+      toast('Emailul nu s-a deschis: nu sunt setate adrese de email pentru reclamațiile ' + (cl || 'acestui client') + ' și nici adrese implicite. ' + (eAdmin() ? 'Le completezi în Administrare → Reclamații — adrese de email.' : 'Administratorul le completează în Administrare → Reclamații — adrese de email.'), 'rau');
+      return false;
+    }
+    var nume = (art && art.a) || {}, rand = ['Buna ziua,', '', 'Va transmitem reclamatia nr. ' + r.n + ':', ''];
+    function pune(eticheta, v) { if (v != null && v !== '') rand.push(eticheta + ': ' + v); }
+    pune('Client', r.cl); pune('Destinatar', r.de); pune('Nr. aviz', r.av); pune('Data livrare', SC.fmtDataLunga(r.dl)); pune('Data primire reclamatie', SC.fmtDataLunga(r.dp));
+    pune('Motiv', L.reclMotive(r.mo).join('; ')); pune('Nr. baxuri reclamate', SC.esteNum(r.bx) ? r.bx : ''); pune('Retur integral', r.ri ? 'Da' : '');
+    if (li && li.length) {
+      rand.push('', 'Articole:');
+      li.slice(0, 15).forEach(function (x, i) { rand.push((i + 1) + '. ' + x.c + ' ' + (nume[x.c] || x.d || '') + ' - ' + x.q + ' bax' + (x.l ? ', lot ' + x.l : '')); });
+      if (li.length > 15) rand.push('... si inca ' + (li.length - 15) + ' articole');
+      rand.push('');
+    }
+    pune('Observatii', r.ob); pune('Finalizare reclamatie', r.fi); pune('Departament responsabil', r.ed); pune('Status', L.reclStatus(r) === 'Inchisa' ? 'Inchisa' : 'Deschisa');
+    if (r.pvd) rand.push('PV de retur nr. ' + L.reclPvNumar(r) + ' din ' + SC.fmtDataLunga(r.pvd) + '.');
+    rand.push('', 'Multumesc.', 'O zi buna.');
+    var corp = rand.join('\n'); if (corp.length > 1500) corp = corp.slice(0, 1497) + '...';
+    var l = document.createElement('a');
+    l.href = 'mailto:' + adreseMailto(a.catre) + '?' + (a.copie ? 'cc=' + adreseMailto(a.copie) + '&' : '') +
+      'subject=' + encodeURIComponent('Reclamatie nr. ' + r.n + ' - ' + (r.de || r.cl || '') + ' - aviz ' + r.av) + '&body=' + encodeURIComponent(corp);
+    l.click();
+    return true;
   }
   /* ---- CMR pe email: adrese diferite pentru fiecare client ----
      config.cmrEmail = { CLIENT: { catre, copie } }; clientii fara adrese proprii le folosesc pe cele implicite (cmrCatre / cmrCopie). */
@@ -4044,6 +4103,8 @@
       }
     });
     if (!ro) butoane.push({ t: 'Salvează', cls: 'pri', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x) : false; } });
+    /* salveaza si deschide emailul pregatit cu datele reclamatiei (adresele clientului, din Administrare) */
+    if (!ro) butoane.push({ t: 'Salvează și email', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailRecl(rez.r, rez.li || (rez.r.nl ? linii : []), art); }) : false; } });
     /* PV-ul nu se tipareste singur: doar de la acest buton, care intai salveaza reclamatia */
     if (!ro) butoane.push({
       t: 'Salvează și tipărește PV', cls: 'pv-btn ascuns', fn: function (rad) {
@@ -4246,6 +4307,12 @@
       ceRand('', 'Implicit (ceilalți clienți)', { catre: SC.config.cmrCatre, copie: SC.config.cmrCopie }) +
       SC.config.clienti.map(function (c) { return ceRand(c, c, ceE[c] || {}); }).join('') + '</table></div>' +
       '<div class="rand-form" style="margin-top:10px"><button class="btn pri" id="ceSalveaza">Salvează adresele</button></div></div>';
+    var reE = SC.config.reclEmail || {};
+    h += '<div class="card"><h2>Reclamații — adrese de email</h2><p>Adresele la care se trimite emailul unei reclamații, pentru fiecare client (mai multe adrese se despart prin „;”). La „Salvează și email” din fereastra reclamației se deschide emailul pregătit, cu adresele clientului; ' +
+      'un client fără adrese proprii le folosește pe cele implicite.</p><div class="derulare-x"><table class="simplu" id="reTabel" style="width:100%;min-width:640px"><tr><th style="width:170px">Client</th><th>Către</th><th>În copie (CC)</th></tr>' +
+      ceRand('', 'Implicit (ceilalți clienți)', { catre: SC.config.reclCatre, copie: SC.config.reclCopie }) +
+      SC.config.clienti.map(function (c) { return ceRand(c, c, reE[c] || {}); }).join('') + '</table></div>' +
+      '<div class="rand-form" style="margin-top:10px"><button class="btn pri" id="reSalveaza">Salvează adresele</button></div></div>';
 
     var tmsS = SC.config.tms || {}, tmsC = SC.config.tmsClienti || {};
     h += '<div class="card"><h2>Export pentru TMS</h2><p>Valorile fixe din fișierul de import în TMS (furnizorul este depozitul) și numele clienților așa cum sunt scrise în TMS. ' +
@@ -4321,9 +4388,10 @@
       var cfg = Object.assign({}, SC.config, { clienti: clienti, clientGreutateAuto: $('cAuto').value.trim().toUpperCase(), clientiFpp0: $('cFpp0').value.split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean).join(', '), kgPalet: kg, tolerantaPaleti: tol,
         observatii: $('cObs').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) });
       SC.store.tx(function (t) { t.set('meta', 'config', cfg); t.log('Configurare: clienți / reguli modificate'); }).then(function () { toast('Salvat.', 'bun'); }, arataEroare);
-    } else if (b.id === 'ceSalveaza') {
+    } else if (b.id === 'ceSalveaza' || b.id === 'reSalveaza') {
+      var pentruRecl = b.id === 'reSalveaza';
       var perClient = {}, implicit = { catre: '', copie: '' }, gresit = null;
-      Array.prototype.forEach.call($('ceTabel').querySelectorAll('input[data-ce]'), function (el) {
+      Array.prototype.forEach.call($(pentruRecl ? 'reTabel' : 'ceTabel').querySelectorAll('input[data-ce]'), function (el) {
         var lista = el.value.split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean);
         lista.forEach(function (adr) { if (!gresit && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adr)) gresit = { el: el, adr: adr }; });
         var v = lista.join('; '), k = el.dataset.ce;
@@ -4332,8 +4400,8 @@
       if (gresit) { gresit.el.focus(); return toast('„' + gresit.adr + '” nu arată ca o adresă de email. Adresele se despart prin „;”.', 'rau'); }
       var faraCatre = Object.keys(perClient).filter(function (k) { return !perClient[k].catre; });
       if (faraCatre.length) return toast(faraCatre[0] + ' are adresă doar la CC. Completează și „Către” sau șterge CC-ul.', 'rau');
-      var cfg3 = Object.assign({}, SC.config, { cmrCatre: implicit.catre, cmrCopie: implicit.copie, cmrEmail: perClient });
-      SC.store.tx(function (t) { t.set('meta', 'config', cfg3); t.log('Configurare: adresele de email pentru CMR modificate'); }).then(function () { toast('Adresele au fost salvate.', 'bun'); }, arataEroare);
+      var cfg3 = Object.assign({}, SC.config, pentruRecl ? { reclCatre: implicit.catre, reclCopie: implicit.copie, reclEmail: perClient } : { cmrCatre: implicit.catre, cmrCopie: implicit.copie, cmrEmail: perClient });
+      SC.store.tx(function (t) { t.set('meta', 'config', cfg3); t.log('Configurare: adresele de email pentru ' + (pentruRecl ? 'reclamații' : 'CMR') + ' modificate'); }).then(function () { toast('Adresele au fost salvate.', 'bun'); }, arataEroare);
     } else if (b.id === 'tsModel') {
       alegeFisier().then(citesteFisier).then(function (wb) {
         var v = L.tmsCitesteModel(wb), gasite = 0;

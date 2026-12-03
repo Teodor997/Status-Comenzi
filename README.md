@@ -68,6 +68,13 @@ ora în care s-a lucrat: o zi înseamnă cel mult câteva zeci de citiri, o lun�
 modifica adrese (Administrator, Operator date), cine poate doar modifica comenzi existente (Încărcări, Transport) și cine
 administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar confirmarea) este impusă de aplicație.
 
+## CMR și încărcare; email la reclamații (v2.70)
+
+- La salvarea unui CMR, comenzile lui care sunt Terminata și încă neîncărcate devin „Încărcată” (cu data și numele celui care a
+  salvat CMR-ul). Comenzile care nu sunt Terminata rămân neîncărcate și mesajul de salvare le numește.
+- În fereastra reclamației, „Salvează și email” salvează reclamația și deschide emailul pregătit cu datele ei. Adresele se pun
+  pe client în Administrare → „Reclamații — adrese de email” (cu adrese implicite pentru ceilalți clienți), ca la CMR.
+
 ## Încărcări parțiale
 
 - În fereastra „Confirmare încărcare”, fiecare comandă are butonul „Parțial” (nu și cumulurile și liniile doar din transport).
