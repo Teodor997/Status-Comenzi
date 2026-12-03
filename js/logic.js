@@ -583,7 +583,8 @@
   L.RECL_PV_CLIENT = 'KANDIA';
   L.RECL_PV_LINII = 21;
   L.RECL_PV_ANTET = ['Contract Logistics', 'Depozit : DSV Km 23 Bolintin Deal'];
-  L.reclArePv = function (client) { return SC.normText(client) === SC.normText(L.RECL_PV_CLIENT); };
+  /* PV-ul de retur se face pentru toti clientii (pana la v2.71: doar pentru un client) */
+  L.reclArePv = function () { return true; };
   L.reclPvDoc = function (an, n) { return 'reclpv_' + an + '_' + Math.floor((n - 1) / 200); };
   L.reclPvNumar = function (r) { return r.pv || r.n; };
   L.reclLiniiCiteste = function (r) {
@@ -593,13 +594,14 @@
   L.articoleCiteste = function () { return SC.store.citesteDoc('meta', 'articole').then(function (d) { return d || { n: 0, a: {} }; }); };
   /* cheia unui cod de articol: fara spatii; „1901843.0” (numar citit din Excel) = „1901843” */
   L.articolCheie = function (v) { var s = String(v == null ? '' : v).trim().replace(/\s+/g, ''); return /^\d+\.0+$/.test(s) ? s.replace(/\.0+$/, '') : s; };
-  /* citeste nomenclatorul dintr-un Excel: foaia care are in prima linie „Cod SAP” si „Descriere material” (la coduri repetate ramane prima denumire) */
+  /* citeste nomenclatorul dintr-un Excel: foaia care are in prima linie o coloana de cod („Cod SAP”, „Cod”, „Material”…) urmata de una de denumire („Descriere material”, „Denumire”…); la coduri repetate ramane prima denumire */
   L.articoleDinExcel = function (wb) {
     var bun = null;
     wb.SheetNames.forEach(function (nume) {
       var aoa = XLSX.utils.sheet_to_json(wb.Sheets[nume], { header: 1, raw: true, defval: null });
       var antet = (aoa[0] || []).map(function (x) { return SC.normText(x); }), cc = -1;
-      antet.forEach(function (x, k) { if (cc < 0 && x === 'cod sap' && antet[k + 1] === 'descriere material') cc = k; });
+      var COD = ['cod sap', 'cod', 'cod articol', 'cod material', 'material', 'articol', 'sku'], DEN = ['descriere material', 'descriere', 'denumire', 'denumire articol', 'denumire material', 'descriere articol'];
+      antet.forEach(function (x, k) { if (cc < 0 && COD.indexOf(x) >= 0 && DEN.indexOf(antet[k + 1]) >= 0) cc = k; });
       if (cc < 0) return;
       var a = {}, n = 0, repetate = 0;
       for (var j = 1; j < aoa.length; j++) {
@@ -612,6 +614,18 @@
       if (!bun || n > bun.n) bun = { foaie: nume, a: a, n: n, repetate: repetate };
     });
     return bun;
+  };
+  /* articolele care se potrivesc cu ce s-a scris: codul incepe asa sau denumirea contine toate cuvintele; cel mult `cate` */
+  L.articoleCauta = function (art, text, cate) {
+    var q = SC.normText(text), cuv = q.split(' ').filter(Boolean), l = [], a = (art && art.a) || {};
+    if (q.length < 2) return { lista: [], total: 0 };
+    if (!art._idx) art._idx = Object.keys(a).map(function (c) { return [c, SC.normText(a[c]), a[c]]; });
+    for (var i = 0; i < art._idx.length; i++) {
+      var x = art._idx[i];
+      if (x[0].toLowerCase().indexOf(q.replace(/ /g, '')) === 0 || cuv.every(function (w) { return x[1].indexOf(w) >= 0; })) l.push({ c: x[0], d: x[2] });
+    }
+    l.sort(function (m, n) { return m.d < n.d ? -1 : m.d > n.d ? 1 : 0; });
+    return { lista: l.slice(0, cate || 12), total: l.length };
   };
   L.articoleSalveaza = function (a, n) {
     var cine = SC.store.user ? SC.store.user.nume : '?', d = { n: n, ts: Date.now(), u: cine, a: a };
@@ -641,6 +655,12 @@
   /* salveaza (noua sau modificata) ori sterge o reclamatie; intoarce { doc, r } cu documentul anului dupa scriere */
   /* cine inregistreaza / modifica reclamatii: rolul Receptii si Administratorul (la fel in firestore.rules) */
   L.reclPoate = function (rol) { return rol === 'receptii' || rol === 'admin'; };
+  /* Transportul inregistreaza reclamatia si anunta returul; poate schimba doar campurile lui, pana cand Receptia confirma primirea
+     returului sau inchide reclamatia */
+  L.RECL_CHEI_TRANSPORT = ['dp', 'av', 'cl', 'de', 'dl', 'mo', 'bx', 'ot', 'rna', 'rso', 'rda'];
+  L.reclPoateTransport = function (rol, r) { return rol === 'transport' && (!r || (!r.rpt && L.reclStatus(r) !== 'Inchisa')); };
+  /* starea returului: '' (fara retur), 'asteptat', 'primit' */
+  L.reclRetur = function (r) { return r && r.rpt ? 'primit' : r && r.rt ? 'asteptat' : ''; };
   L.reclSalveaza = function (date, sterge) {
     return reclScrie(date, sterge).catch(function (e) {
       if (e && (e.code === 'permission-denied' || /drepturi/.test(String(e.message)))) throw eroare('Baza de date nu a permis salvarea reclamației. Dacă ești pe rolul Recepții, regulile noi ale bazei de date (fișierul firestore.rules din această versiune) nu au fost încă publicate în Firebase.');
@@ -678,14 +698,27 @@
           }
           r = JSON.parse(JSON.stringify(r)); r.mu = cine; r.mt = Date.now();
         }
-        var NUME = { dp: 'Data primire', av: 'Nr aviz', cl: 'Client', de: 'Denumire client', dl: 'Data livrare', mo: 'Motiv', bx: 'Baxuri', fi: 'Finalizare', ob: 'Observații', rs: 'Responsabil', ed: 'Departament responsabil', co: 'Completat' }, p = [];
-        Object.keys(NUME).forEach(function (k) {
+        var NUME = { dp: 'Data primire', av: 'Nr aviz', cl: 'Client', de: 'Denumire client', dl: 'Data livrare', mo: 'Motiv', bx: 'Baxuri', fi: 'Finalizare', ob: 'Observații', rs: 'Responsabil', ed: 'Departament responsabil', co: 'Completat',
+          ot: 'Observație transport', rna: 'Retur — nr. auto', rso: 'Retur — șofer', rda: 'Retur — așteptat la', rpna: 'Retur adus cu (nr. auto)', rpso: 'Retur adus de (șofer)' }, p = [];
+        /* date.chei = campurile pe care are voie sa le schimbe cel care salveaza (Transportul: doar ale lui); fara ea, toate */
+        (date.chei || Object.keys(NUME)).forEach(function (k) {
+          if (!NUME[k]) return;
           var v = date[k] == null ? '' : date[k];
           if (!nou && String(r[k] == null ? '' : r[k]) !== String(v)) p.push(NUME[k] + ': ' + (r[k] == null || r[k] === '' ? '(gol)' : r[k]) + ' → ' + (v === '' ? '(gol)' : v));
           if (v === '') delete r[k]; else r[k] = v;
         });
-        if (date.nrc) r.nrc = date.nrc; else delete r.nrc;
-        var sv = L.reclStatus(r), sn = date.s === 'Inchisa' ? 'Inchisa' : 'Deschisa';
+        if (date.nrc !== undefined) { if (date.nrc) r.nrc = date.nrc; else delete r.nrc; }
+        /* returul: cine l-a anuntat se tine separat (Transportul sau Receptia) */
+        if (date.rt !== undefined) {
+          if (date.rt && !r.rt) { r.rt = 1; r.rcu = cine; r.rct = Date.now(); r.rcr = date.rcr || ''; if (!nou) p.push('Retur anunțat'); }
+          else if (!date.rt && r.rt) {
+            if (r.rpt) throw eroare('Returul reclamației nr. ' + r.n + ' a fost deja confirmat ca primit și nu mai poate fi scos.');
+            delete r.rt; delete r.rcu; delete r.rct; delete r.rcr; delete r.rna; delete r.rso; delete r.rda; p.push('Retur scos');
+          }
+        }
+        if (date.rpConfirma && !r.rpt) { r.rpt = Date.now(); r.rpu = cine; p.push('Retur confirmat ca primit' + (r.rpna ? ', adus cu ' + r.rpna : '') + (r.rpso ? ', șofer ' + r.rpso : '')); }
+        if (date.rpAnuleaza && r.rpt) { delete r.rpt; delete r.rpu; p.push('Confirmarea de primire a returului a fost anulată'); }
+        var sv = L.reclStatus(r), sn = date.s === undefined && !nou ? sv : date.s === 'Inchisa' ? 'Inchisa' : 'Deschisa';
         if (sn !== sv || nou) {
           if (!nou) p.push('Status: ' + sv + ' → ' + sn);
           if (sn === 'Inchisa') { r.s = 'Inchisa'; r.it = Date.now(); r.iu = cine; } else { delete r.s; delete r.it; delete r.iu; }
@@ -700,20 +733,30 @@
         var gata = function () { return { doc: d, r: r, li: li }; };
         /* intr-o tranzactie toate citirile se fac inaintea scrierilor: intai documentul cu articole, apoi scrierile */
         var cuLinii = li !== undefined && (li.length || aveaLinii) ? t.get('meta', L.reclPvDoc(an, r.n)) : Promise.resolve(undefined);
-        return cuLinii.then(function (c) {
+        /* notificarea pentru Receptie (reclamatie noua / retur anuntat de Transport) se scrie in aceeasi tranzactie */
+        var acumN = Date.now(), lunaN = L.lunaNotif(acumN);
+        var cuNotif = date.notif ? t.get('notificari', lunaN) : Promise.resolve(undefined);
+        return Promise.all([cuLinii, cuNotif]).then(function (rz) {
+        var c = rz[0], dn = rz[1];
         t.set('meta', L.reclDoc(an), d);
+        if (date.notif) {
+          dn = dn || { e: {} }; dn.e = dn.e || {};
+          dn.e[acumN + '_q' + r.n] = L.curata({ t: acumN, u: cine, tip: date.notif, rn: r.n, an: an, av: r.av, cl: r.cl, de: r.de, mo: r.mo, rt: r.rt ? 1 : 0, rna: r.rna, rso: r.rso, rda: r.rda });
+          dn.upd = acumN;
+          t.set('notificari', lunaN, dn);
+        }
         if (c !== undefined) {
           c = c || { l: {} }; c.l = c.l || {};
           if (li.length) c.l[r.n] = li; else delete c.l[r.n];
           t.set('meta', L.reclPvDoc(an, r.n), c);
         }
-        t.log('Reclamații: ' + (nou ? 'înregistrată nr. ' + r.n + ' — aviz ' + r.av + ', ' + (r.cl || '?') + ' / ' + (r.de || '?') + ', ' + r.mo + (r.bx != null ? ', ' + r.bx + ' baxuri' : '') + (r.s ? ', închisă' : '') + (r.nl ? ', ' + r.nl + ' articole' : '') + (r.ri ? ', retur integral' : '') : 'modificată nr. ' + r.n + (p.length ? ' — ' + p.join('; ') : '')));
+        t.log('Reclamații: ' + (nou ? 'înregistrată nr. ' + r.n + ' — aviz ' + r.av + ', ' + (r.cl || '?') + ' / ' + (r.de || '?') + ', ' + r.mo + (r.bx != null ? ', ' + r.bx + ' baxuri' : '') + (r.s ? ', închisă' : '') + (r.nl ? ', ' + r.nl + ' articole' : '') + (r.ri ? ', retur integral' : '') + (r.rt ? ', cu retur anunțat' + (r.rna ? ' (' + r.rna + ')' : '') : '') : 'modificată nr. ' + r.n + (p.length ? ' — ' + p.join('; ') : '')));
         return gata();
         });
       });
     });
   }
-  L.RECL_ANTET = ['Nr crt', 'Data primire reclamatie', 'Client', 'Denumire client', 'Nr aviz', 'Data livrare marfa', 'Motiv reclamatie', 'Nr baxuri reclamate', 'Status', 'Mod finalizare reclamatie', 'Observatii', 'Responsabil', 'Departament responsabil', 'Completat', 'Retur integral', 'Numar PV', 'Data PV', 'Inregistrat de'];
+  L.RECL_ANTET = ['Nr crt', 'Data primire reclamatie', 'Client', 'Denumire client', 'Nr aviz', 'Data livrare marfa', 'Motiv reclamatie', 'Nr baxuri reclamate', 'Status', 'Mod finalizare reclamatie', 'Observatii', 'Responsabil', 'Departament responsabil', 'Completat', 'Retur integral', 'Numar PV', 'Data PV', 'Inregistrat de', 'Observatie transport', 'Retur', 'Retur anuntat de', 'Retur - nr auto', 'Retur - sofer', 'Retur asteptat la', 'Retur primit la', 'Retur primit de', 'Adus cu (nr auto)', 'Adus de (sofer)'];
   /* numele din listele derulante se tin in configurare (meta/config), nu in codul aplicatiei */
   L.reclListe = function () {
     function l(v) { return (Array.isArray(v) ? v : []).map(function (x) { return String(x).trim(); }).filter(Boolean); }
@@ -739,10 +782,11 @@
   L.reclExcel = function (lista) {
     var aoa = [L.RECL_ANTET.slice()], l = lista.slice().sort(function (a, b) { return a.n - b.n; });
     function zi(v) { return /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? serialZi(String(v)) : null; }
-    l.forEach(function (r) { aoa.push([r.n, zi(r.dp), r.cl || null, r.de || null, r.av != null ? String(r.av) : null, zi(r.dl), r.mo || null, SC.esteNum(r.bx) ? r.bx : null, L.reclStatus(r), r.fi || null, r.ob || null, r.rs || null, r.ed || null, r.co || null, r.ri ? 'Da' : null, r.pvd || r.nl || r.ri ? L.reclPvNumar(r) : null, zi(r.pvd), r.u || null]); });
+    l.forEach(function (r) { aoa.push([r.n, zi(r.dp), r.cl || null, r.de || null, r.av != null ? String(r.av) : null, zi(r.dl), r.mo || null, SC.esteNum(r.bx) ? r.bx : null, L.reclStatus(r), r.fi || null, r.ob || null, r.rs || null, r.ed || null, r.co || null, r.ri ? 'Da' : null, r.pvd || r.nl || r.ri ? L.reclPvNumar(r) : null, zi(r.pvd), r.u || null,
+      r.ot || null, r.rpt ? 'Primit' : r.rt ? 'Asteptat' : null, r.rt ? (r.rcu || '') + (r.rcr === 'transport' ? ' (Transport)' : r.rcr === 'receptii' ? ' (Receptie)' : '') : null, r.rna || null, r.rso || null, zi(r.rda), r.rpt ? serialZi(SC.ymd(new Date(r.rpt))) : null, r.rpu || null, r.rpna || null, r.rpso || null]); });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
     for (var i = 1; i < aoa.length; i++) {
-      [1, 5, 16].forEach(function (c) { var x = ws[XLSX.utils.encode_cell({ r: i, c: c })]; if (x && x.t === 'n') x.z = FMT_REGISTRU.date; });
+      [1, 5, 16, 23, 24].forEach(function (c) { var x = ws[XLSX.utils.encode_cell({ r: i, c: c })]; if (x && x.t === 'n') x.z = FMT_REGISTRU.date; });
       var a = ws[XLSX.utils.encode_cell({ r: i, c: 4 })]; if (a) { a.t = 's'; a.z = '@'; }
     }
     ws['!cols'] = [{ wch: 7 }, { wch: 13 }, { wch: 12 }, { wch: 40 }, { wch: 16 }, { wch: 13 }, { wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 34 }, { wch: 34 }, { wch: 20 }, { wch: 22 }, { wch: 20 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 16 }];

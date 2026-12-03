@@ -72,7 +72,8 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
 
 - La salvarea unui CMR, comenzile lui care sunt Terminata și încă neîncărcate devin „Încărcată” (cu data și numele celui care a
   salvat CMR-ul). Comenzile care nu sunt Terminata rămân neîncărcate și mesajul de salvare le numește.
-- În fereastra reclamației, „Salvează și email” salvează reclamația și deschide emailul pregătit cu datele ei. Adresele se pun
+- În fereastra reclamației, „Salvează și email” salvează reclamația și deschide emailul pregătit, care conține doar numărul PV-ului (sau al
+  reclamației, dacă nu are PV), numărul de aviz și destinatarul. Adresele se pun
   pe client în Administrare → „Reclamații — adrese de email” (cu adrese implicite pentru ceilalți clienți), ca la CMR.
 
 ## Încărcări parțiale
@@ -86,6 +87,24 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
 - La fiecare încărcare parțială Transportul primește o notificare (butonul „Notificări”): comanda, camionul cu care a plecat
   o parte, câți paleți / amprente au plecat și faptul că restul trebuie planificat.
 - Administratorul poate anula și o încărcare parțială, din „Anulează încărcarea” de pe camionul respectiv.
+
+## Reclamații: Transport → Recepție → retur (v2.72)
+
+- **Transportul înregistrează reclamația**: aviz (sau TRA / nr. auto), data, motiv, baxuri, „Observație transport”. Dacă șoferul
+  se întoarce cu marfa, bifează „Șoferul se întoarce cu retur” și completează nr. auto, șoferul și data la care e așteptat (se
+  propun cele ale camionului comenzii). Transportul poate schimba doar aceste câmpuri și doar până când Recepția confirmă
+  primirea returului sau închide reclamația; apoi doar o vede.
+- **Recepția este anunțată** la „Notificări”: reclamație nouă de la Transport și retur anunțat.
+- **Recepția completează restul** (articole, finalizare, departament, Completat, status) și, la sosirea mărfii, apasă „Confirmă
+  primirea returului”: scrie cine a adus efectiv marfa (altă mașină / alt șofer decât cei anunțați, dacă e cazul), iar PV-ul pentru
+  șofer se tipărește pe loc, cu șoferul, nr. auto și loc de semnătură. Articolele sunt obligatorii, în afară de „Retur integral”
+  (atunci ajunge numărul de baxuri). Recepția poate adăuga și un retur neanunțat; se ține minte cine a anunțat returul.
+- Lista are coloana și filtrul „Retur” (așteptat / primit). Administratorul poate anula o confirmare de primire.
+- **PV-ul se face pentru toți clienții.** Articolul se caută după cod sau după o parte din denumire (potrivirile apar sub tabel).
+  Nomenclatorul ține articolele tuturor clienților: la „Setări PV…” se importă pe rând fișierul fiecărui client („Adaugă la cele
+  existente”); coloana de cod poate fi „Cod SAP”, „Cod”, „Material”…, urmată de „Descriere material” / „Denumire”.
+- **Regulile Firestore s-au schimbat din nou în v2.72** (Transportul scrie reclamații; Recepția confirmă notificări): trebuie
+  publicat fișierul `firestore.rules` din acest pachet.
 
 ## Reclamații
 

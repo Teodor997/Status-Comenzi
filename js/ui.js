@@ -1866,9 +1866,9 @@
      tip 'tra' = un transport care era deja in aplicatie a fost incarcat din nou cu modificari -> pentru Incarcari.
      Administratorul le vede pe toate. Raman salvate (un document pe luna); „Am vazut” noteaza cine si cand. */
   var notifInitial = true, notifVazute = {};
-  function veziNotif() { return poate() || rol() === 'incarcari' || rol() === 'transport'; }
+  function veziNotif() { return poate() || rol() === 'incarcari' || rol() === 'transport' || rol() === 'receptii'; }
   /* „tra” (transport modificat) → Incarcari; „rest” (comanda plecata partial, restul de planificat) → Transport; restul (data de livrare schimbata) → Operator */
-  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (r === 'operator' || r === 'admin'); }
+  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (x.tip === 'recl' || x.tip === 'retur') ? (r === 'receptii' || r === 'admin') : (r === 'operator' || r === 'admin'); }
   function notifMele() { return SC.notif.filter(notifMea); }
   function notifCand(t) { var z = new Date(t); return SC.fmtDT(SC.ymd(z) + ' ' + SC.p2(z.getHours()) + ':' + SC.p2(z.getMinutes())); }
   function actualizeazaNotificari() {
@@ -1881,6 +1881,8 @@
     if (!notifInitial && veziNotif()) noi.forEach(function (x) {
       if (notifVazute[x._k]) return;
       if (x.tip === 'tra') toast('Transport modificat (' + x.u + '): ' + [x.nt, x.na].filter(Boolean).join(' / ') + '. Vezi Notificări.');
+      else if (x.tip === 'recl') toast('Reclamație nouă de la Transport (' + x.u + '): nr. ' + x.rn + ', aviz ' + x.av + (x.rt ? ' — se întoarce cu retur' : '') + '. Vezi Notificări.');
+      else if (x.tip === 'retur') toast('Retur anunțat de Transport (' + x.u + ') la reclamația nr. ' + x.rn + ', aviz ' + x.av + (x.rna ? ' — vine cu ' + x.rna : '') + '. Vezi Notificări.');
       else if (x.tip === 'rest') toast('Încărcare parțială (' + x.u + '): comanda ' + x.nc + ' a plecat doar în parte cu ' + (x.na || '?') + ' — restul trebuie planificat. Vezi Notificări.');
       else toast('Transport (' + x.u + '): comanda ' + x.nc + ' — livrare ' + (x.v ? SC.fmtData(x.v) : '(fără dată)') + ' → ' + SC.fmtData(x.nou));
     });
@@ -1898,6 +1900,11 @@
           despre = 'Transport <button type="button" class="btn mic" data-tra="' + esc(x.nt || x.na || '') + '" title="Arată camionul în tabul Încărcări">' + esc(x.nt || '') + '</button><div class="mic">' + esc(x.na || '') + (x.zi ? ' · ' + esc(SC.fmtDataLunga(x.zi)) : '') + '</div>';
           ce = String(x.txt || '').split(' · ').map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') +
             (x.bt ? '<div class="tr-tip">⚠ Borderoul fusese deja tipărit (' + esc(SC.fmtDT(x.bt)) + '): trebuie tipărit din nou.</div>' : '');
+        } else if (x.tip === 'recl' || x.tip === 'retur') {
+          despre = 'Reclamația <button type="button" class="btn mic" data-recl="' + esc(x.av || '') + '" title="Arată reclamația în meniul Reclamații">nr. ' + esc(x.rn) + '</button><div class="mic">' + esc(x.cl || '') + (x.de ? ' · ' + esc(x.de) : '') + ' · aviz ' + esc(x.av || '') + '</div>';
+          ce = (x.tip === 'recl' ? '<b>Reclamație nouă</b> înregistrată de Transport' + (x.mo ? ': ' + esc(x.mo) : '') + '.' : '<b>Retur anunțat</b> de Transport.') +
+            (x.rt ? '<div class="tr-tip">Șoferul se întoarce cu retur' + (x.rna ? ': ' + esc(x.rna) : '') + (x.rso ? ', ' + esc(x.rso) : '') + (x.rda ? ', așteptat ' + esc(SC.fmtDataLunga(x.rda)) : '') + '.</div>' : '') +
+            '<div class="mic">De completat de Recepție' + (x.rt ? '; la sosirea mărfii se confirmă primirea returului.' : '.') + '</div>';
         } else if (x.tip === 'rest') {
           despre = 'Comanda <button type="button" class="btn mic" data-nc="' + esc(x.nc || '') + '" title="Arată comanda în listă">' + esc(x.nc || '') + '</button><div class="mic">' + esc(x.cl || '') + (x.de ? ' · ' + esc(x.de) : '') + (x.dl ? ' · livrare ' + esc(SC.fmtDataLunga(x.dl)) : '') + '</div>';
           ce = '<b>Încărcată parțial</b> cu ' + esc(x.na || '?') + (x.nt ? ' (' + esc(x.nt) + ')' : '') + ': au plecat ' + (+x.pr || 0) + ' paleți / ' + (+x.am || 0) + ' amprente.<div class="tr-tip">Restul comenzii a rămas fără camion și trebuie planificat.</div>';
@@ -1914,14 +1921,15 @@
     if (!veziNotif()) return;
     var noi = notifMele().filter(function (x) { return !x.vz; }).length, r = rol();
     modal({
-      titlu: r === 'incarcari' ? 'Notificări — transporturi modificate' : r === 'transport' ? 'Notificări — comenzi plecate parțial, cu rest de planificat' : r === 'operator' ? 'Notificări — date de livrare schimbate de Transport' : 'Notificări', lat: true,
+      titlu: r === 'incarcari' ? 'Notificări — transporturi modificate' : r === 'transport' ? 'Notificări — comenzi plecate parțial, cu rest de planificat' : r === 'receptii' ? 'Notificări — reclamații și retururi anunțate de Transport' : r === 'operator' ? 'Notificări — date de livrare schimbate de Transport' : 'Notificări', lat: true,
       html: '<label class="bifa" style="margin-bottom:8px"><input type="checkbox" id="notifToate"> Arată și cele deja văzute</label><div id="notifLista" data-toate="0">' + htmlNotificari(false) + '</div>' +
         '<div class="mic" style="margin-top:8px">Notificările rămân salvate (datele de livrare și resturile de planificat: două luni; transporturile modificate: ' + L.NOTIF_TRA_ZILE + ' zile). „Am văzut” notează cine și când a luat la cunoștință, pentru toți colegii cu același rol.</div>',
       laDeschidere: function (rad) {
         var lista = rad.querySelector('#notifLista');
         rad.querySelector('#notifToate').onchange = function () { lista.dataset.toate = this.checked ? '1' : '0'; lista.innerHTML = htmlNotificari(this.checked); };
         lista.addEventListener('click', function (e) {
-          var v = e.target.closest('[data-vz]'), c = e.target.closest('[data-nc]'), tr = e.target.closest('[data-tra]');
+          var v = e.target.closest('[data-vz]'), c = e.target.closest('[data-nc]'), tr = e.target.closest('[data-tra]'), rc = e.target.closest('[data-recl]');
+          if (rc) { rad.closest('.fundal').querySelector('.x').click(); $('reclCauta').value = rc.dataset.recl; $('reclClient').value = ''; $('reclStatus').value = ''; $('reclRetur').value = ''; arataTab('reclamatii'); return; }
           if (v) { var x = SC.notif.filter(function (y) { return y._k === v.dataset.vz; })[0]; if (x) { v.disabled = true; L.vazutNotificari([x]).catch(arataEroare); } }
           else if (c) { rad.closest('.fundal').querySelector('.x').click(); $('fCauta').value = c.dataset.nc; stare.f.q = c.dataset.nc; arataTab('comenzi'); $('tabel').scrollTop = 0; redeseneaza(); }
           else if (tr) { rad.closest('.fundal').querySelector('.x').click(); $('incCauta').value = tr.dataset.tra; Object.keys(incDate).forEach(function (d) { delete incDate[d]; }); arataTab('incarcari'); }
@@ -3651,29 +3659,18 @@
     if (e && e.catre) return { catre: e.catre, copie: e.copie || '' };
     return { catre: SC.config.reclCatre || '', copie: SC.config.reclCopie || '' };
   }
-  function emailRecl(r, li, art) {
+  function emailRecl(r) {
     var cl = String(r.cl || '').toUpperCase(), a = adreseRecl(cl);
     if (!a.catre) {
       toast('Emailul nu s-a deschis: nu sunt setate adrese de email pentru reclamațiile ' + (cl || 'acestui client') + ' și nici adrese implicite. ' + (eAdmin() ? 'Le completezi în Administrare → Reclamații — adrese de email.' : 'Administratorul le completează în Administrare → Reclamații — adrese de email.'), 'rau');
       return false;
     }
-    var nume = (art && art.a) || {}, rand = ['Buna ziua,', '', 'Va transmitem reclamatia nr. ' + r.n + ':', ''];
-    function pune(eticheta, v) { if (v != null && v !== '') rand.push(eticheta + ': ' + v); }
-    pune('Client', r.cl); pune('Destinatar', r.de); pune('Nr. aviz', r.av); pune('Data livrare', SC.fmtDataLunga(r.dl)); pune('Data primire reclamatie', SC.fmtDataLunga(r.dp));
-    pune('Motiv', L.reclMotive(r.mo).join('; ')); pune('Nr. baxuri reclamate', SC.esteNum(r.bx) ? r.bx : ''); pune('Retur integral', r.ri ? 'Da' : '');
-    if (li && li.length) {
-      rand.push('', 'Articole:');
-      li.slice(0, 15).forEach(function (x, i) { rand.push((i + 1) + '. ' + x.c + ' ' + (nume[x.c] || x.d || '') + ' - ' + x.q + ' bax' + (x.l ? ', lot ' + x.l : '')); });
-      if (li.length > 15) rand.push('... si inca ' + (li.length - 15) + ' articole');
-      rand.push('');
-    }
-    pune('Observatii', r.ob); pune('Finalizare reclamatie', r.fi); pune('Departament responsabil', r.ed); pune('Status', L.reclStatus(r) === 'Inchisa' ? 'Inchisa' : 'Deschisa');
-    if (r.pvd) rand.push('PV de retur nr. ' + L.reclPvNumar(r) + ' din ' + SC.fmtDataLunga(r.pvd) + '.');
-    rand.push('', 'Multumesc.', 'O zi buna.');
-    var corp = rand.join('\n'); if (corp.length > 1500) corp = corp.slice(0, 1497) + '...';
+    /* corpul emailului: doar numarul PV-ului (sau al reclamatiei, daca nu are PV), numarul de aviz si destinatarul */
+    var arePvR = !!(r.pvd || r.nl || r.ri), numar = arePvR ? 'PV de retur nr. ' + L.reclPvNumar(r) : 'Reclamatie nr. ' + r.n;
+    var corp = ['Buna ziua,', '', numar, 'Nr. aviz: ' + (r.av || ''), 'Destinatar: ' + (r.de || ''), '', 'Multumesc.', 'O zi buna.'].join('\n');
     var l = document.createElement('a');
     l.href = 'mailto:' + adreseMailto(a.catre) + '?' + (a.copie ? 'cc=' + adreseMailto(a.copie) + '&' : '') +
-      'subject=' + encodeURIComponent('Reclamatie nr. ' + r.n + ' - ' + (r.de || r.cl || '') + ' - aviz ' + r.av) + '&body=' + encodeURIComponent(corp);
+      'subject=' + encodeURIComponent(numar + ' - ' + (r.de || r.cl || '') + ' - aviz ' + r.av) + '&body=' + encodeURIComponent(corp);
     l.click();
     return true;
   }
@@ -3852,6 +3849,8 @@
   /* pagina PV-ului de retur, dupa modelul din Excel: antet, client / numar / aviz / data, articole, motiv, observatii, reprezentant, stampila */
   function htmlPv(r, li, art, s) {
     var a = (art && art.a) || {}, antet = pvAntet(s || {}), randuri = [];
+    /* returul: cine a adus efectiv marfa (daca s-a confirmat primirea), altfel cine a fost anuntat */
+    var sofer = r.rt ? (r.rpso || r.rso || '') : '', masina = r.rt ? (r.rpna || r.rna || '') : '';
     if (r.ri) randuri.push(['', 'Retur integral', SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '', '']);
     else li.forEach(function (x) { randuri.push([x.c, a[x.c] || x.d || '', SC.fmtNum(x.q, 'int'), x.l || '']); });
     var goale = Math.max(0, 10 - randuri.length), i;
@@ -3859,12 +3858,14 @@
     return '<div class="pv-pag"><div class="pv-sus">' + (s && s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + (antet[0] ? '<div>' + esc(antet[0]) + '</div>' : '') + (antet[1] ? '<div>' + esc(antet[1]) + '</div>' : '') + '</div>' +
       '<h1 class="pv-titlu">PROCES VERBAL DE RETUR MARFA</h1>' +
       '<div class="pv-cap"><span>Client :</span><b>' + esc(r.de || '') + '</b><span>Numar :</span><b>' + esc(L.reclPvNumar(r)) + '</b>' +
-      '<span>Nr. Aviz :</span><b>' + esc(r.av || '') + '</b><span>Data :</span><b>' + esc(SC.fmtDataLunga(r.pvd || SC.azi())) + '</b></div>' +
+      '<span>Nr. Aviz :</span><b>' + esc(r.av || '') + '</b><span>Data :</span><b>' + esc(SC.fmtDataLunga(r.pvd || SC.azi())) + '</b>' +
+      (sofer || masina ? '<span>Sofer :</span><b>' + esc(sofer) + '</b><span>Nr. auto :</span><b>' + esc(masina) + '</b>' : '') + '</div>' +
       '<table class="pv-t"><tr><th style="width:10mm">Nr</th><th style="width:26mm">Cod Sap</th><th>Denumire Articol</th><th style="width:24mm">U.M. BAX Cantitate</th><th style="width:28mm">Lot</th></tr>' +
       randuri.map(function (x, k) { return '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td><td class="c">' + esc(x[2]) + '</td><td class="c">' + esc(x[3]) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="pv-rand"><b>Motiv :</b><b>' + esc(L.reclMotive(r.mo).join('; ')) + '</b></div>' +
       '<div class="pv-rand"><b>Obs :</b><b>' + esc(r.ob || '') + '</b></div>' +
-      '<div class="pv-jos"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') + '</div></div>';
+      '<div class="pv-jos' + (sofer || masina ? ' cu-sofer' : '') + '"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') +
+      (sofer || masina ? '<div><b>Sofer:</b><br><br><b>' + esc(sofer) + '</b><div class="pv-semn">Semnatura</div></div>' : '') + '</div></div>';
   }
   function tiparestePv(r, li) {
     return Promise.all([reclArticole(), reclPvSetari()]).then(function (v) {
@@ -3885,44 +3886,57 @@
     return L.reclCiteste(an).then(function (d) { if (an !== recl.an) return; recl.doc = d; recl.citit = true; reclArata(); }, function (e) { $('reclLista').innerHTML = ''; arataEroare(e); });
   }
   function deseneazaReclamatii() {
-    var scrie = poateRecl(), adm = rol() === 'admin';
-    $('btnReclNoua').classList.toggle('ascuns', !scrie);
+    var scrie = poateRecl(), adm = rol() === 'admin', trn = rol() === 'transport';
+    $('btnReclNoua').classList.toggle('ascuns', !scrie && !trn);
     $('btnReclListe').classList.toggle('ascuns', !adm);
     $('btnReclPv').classList.toggle('ascuns', !adm);
     $('reclNota').textContent = scrie ? 'Se completează numărul de aviz, data primirii, motivul și numărul de baxuri; clientul, destinatarul și data livrării se iau din comandă.' + (adm ? ' Motivele, modurile de finalizare și numele din liste se schimbă doar de aici, de la „Liste derulante…”.' : '') :
+      trn ? 'Transportul înregistrează reclamația (aviz, motiv, baxuri, observație) și anunță dacă șoferul se întoarce cu retur. Restul îl completează Recepția, care confirmă și primirea returului.' :
       'Reclamațiile sunt înregistrate și modificate de Recepții. Aici le poți vedea, căuta și exporta; click pe un rând arată toate detaliile.';
     var ani = reclAni();
     if (!recl.an) recl.an = ani[0];
     $('reclAn').innerHTML = ani.map(function (a) { return '<option' + (a === recl.an ? ' selected' : '') + '>' + a + '</option>'; }).join('');
     reclIncarca();   /* la fiecare deschidere a meniului lista se citeste din nou (o singura citire) */
   }
+  function returCine(r) { return (r.rcu || '?') + (r.rcr === 'transport' ? ' (Transport)' : r.rcr === 'receptii' ? ' (Recepție)' : r.rcr === 'admin' ? ' (Administrator)' : ''); }
+  function returCelula(r) {
+    var st = L.reclRetur(r);
+    if (!st) return '';
+    var det = [r.rpna || r.rna, r.rpso || r.rso].filter(Boolean).join(', ');
+    if (st === 'primit') return '<span title="Primit ' + esc(tmsMoment(r.rpt)) + ' de ' + esc(r.rpu || '?') + '; anunțat de ' + esc(returCine(r)) + '">primit ' + esc(SC.fmtDataLunga(SC.ymd(new Date(r.rpt)))) + '</span>' + (det ? '<div class="mic">' + esc(det) + '</div>' : '');
+    return '<b style="color:#b45309" title="Anunțat de ' + esc(returCine(r)) + ' la ' + esc(tmsMoment(r.rct)) + '">așteptat' + (r.rda ? ' ' + esc(SC.fmtDataLunga(r.rda)) : '') + '</b>' + (det ? '<div class="mic">' + esc(det) + '</div>' : '');
+  }
   function reclArata() {
-    var toate = L.reclLista(recl.doc), cl = $('reclClient').value, fs = $('reclStatus').value, cuv = SC.normText($('reclCauta').value).split(' ').filter(Boolean);
+    var toate = L.reclLista(recl.doc), cl = $('reclClient').value, fs = $('reclStatus').value, fr = $('reclRetur').value, cuv = SC.normText($('reclCauta').value).split(' ').filter(Boolean);
     var clienti = SC.config.clienti.slice();
     toate.forEach(function (r) { if (r.cl && clienti.indexOf(r.cl) < 0) clienti.push(r.cl); });
     $('reclClient').innerHTML = '<option value="">Toți clienții</option>' + clienti.map(function (x) { return '<option' + (x === cl ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
     var l = toate.filter(function (r) {
       if (cl && r.cl !== cl) return false;
       if (fs && L.reclStatus(r) !== fs) return false;
+      if (fr && L.reclRetur(r) !== fr) return false;
       if (!cuv.length) return true;
-      var h = SC.normText([r.n, r.av, L.reclCheie(r.av), r.cl, r.de, r.mo, r.fi, r.ob, r.rs, r.co, r.u, SC.fmtDataLunga(r.dp)].join(' '));
+      var h = SC.normText([r.n, r.av, L.reclCheie(r.av), r.cl, r.de, r.mo, r.fi, r.ob, r.ot, r.rna, r.rso, r.rpna, r.rpso, r.rs, r.co, r.u, SC.fmtDataLunga(r.dp)].join(' '));
       return cuv.every(function (c) { return h.indexOf(c) >= 0; });
     });
     recl.filtrate = l; recl.afisate = l.slice(0, 500);
     var nDesc = toate.filter(function (r) { return L.reclStatus(r) === 'Deschisa'; }).length;
     $('reclNumar').textContent = (l.length === 1 ? '1 reclamație' : l.length + ' reclamații') + (l.length !== toate.length ? ' din ' + toate.length : '') + ' · ' + (nDesc === 1 ? '1 deschisă' : nDesc + ' deschise') + ' în ' + recl.an + (l.length > 500 ? ' (afișate primele 500 — restrânge căutarea)' : '');
-    $('reclLista').innerHTML = toate.length ? '<table class="simplu"><tr><th class="nr">Nr crt</th><th>Data primire</th><th>Client</th><th>Denumire client</th><th>Nr aviz</th><th>Data livrare</th><th>Motiv reclamație</th><th class="nr">Nr baxuri</th><th>Status</th><th>Finalizare</th><th>Observații</th><th>Responsabil</th><th>Departament responsabil</th><th>Completat</th><th class="nr">PV</th></tr>' +
+    $('reclLista').innerHTML = toate.length ? '<table class="simplu"><tr><th class="nr">Nr crt</th><th>Data primire</th><th>Client</th><th>Denumire client</th><th>Nr aviz</th><th>Data livrare</th><th>Motiv reclamație</th><th class="nr">Nr baxuri</th><th>Status</th><th>Retur</th><th>Finalizare</th><th>Observații</th><th>Responsabil</th><th>Departament responsabil</th><th>Completat</th><th class="nr">PV</th></tr>' +
       recl.afisate.map(function (r, i) {
         var inchisa = L.reclStatus(r) === 'Inchisa';
         return '<tr class="clic" data-i="' + i + '"><td class="nr">' + r.n + '</td><td>' + esc(SC.fmtDataLunga(r.dp)) + '</td><td>' + esc(r.cl || '') + '</td><td>' + esc(r.de || '') + '</td><td>' + esc(r.av) + '</td><td>' + esc(SC.fmtDataLunga(r.dl)) +
-          '</td><td>' + esc(r.mo || '') + '</td><td class="nr">' + (SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '') + '</td><td>' + (inchisa ? '<span title="Închisă ' + esc(tmsMoment(r.it)) + ' de ' + esc(r.iu || '?') + '">Închisă</span>' : '<b style="color:#b45309">Deschisă</b>') + '</td><td>' + esc(r.fi || '') + '</td><td>' + esc(r.ob || '') + '</td><td>' + esc(r.rs || '') + '</td><td>' + esc(r.ed || '') + '</td><td title="Înregistrată de ' + esc(r.u || '?') + '">' + esc(r.co || '') + '</td><td class="nr"' + (r.pvd ? ' title="PV din ' + esc(SC.fmtDataLunga(r.pvd)) + '">' + L.reclPvNumar(r) : '>') + '</td></tr>';
-      }).join('') + '</table>' : '<div class="mic">Nicio reclamație înregistrată în ' + recl.an + '.' + (poateRecl() ? ' Apasă „+ Reclamație nouă”.' : '') + '</div>';
+          '</td><td>' + esc(r.mo || '') + '</td><td class="nr">' + (SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '') + '</td><td>' + (inchisa ? '<span title="Închisă ' + esc(tmsMoment(r.it)) + ' de ' + esc(r.iu || '?') + '">Închisă</span>' : '<b style="color:#b45309">Deschisă</b>') + '</td><td>' + returCelula(r) + '</td><td>' + esc(r.fi || '') + '</td><td>' + esc(r.ob || '') + '</td><td>' + esc(r.rs || '') + '</td><td>' + esc(r.ed || '') + '</td><td title="Înregistrată de ' + esc(r.u || '?') + '">' + esc(r.co || '') + '</td><td class="nr"' + (r.pvd ? ' title="PV din ' + esc(SC.fmtDataLunga(r.pvd)) + '">' + L.reclPvNumar(r) : '>') + '</td></tr>';
+      }).join('') + '</table>' : '<div class="mic">Nicio reclamație înregistrată în ' + recl.an + '.' + (poateRecl() || rol() === 'transport' ? ' Apasă „+ Reclamație nouă”.' : '') + '</div>';
   }
   function formReclamatie(r, liniiCitite) {
     /* articolele unei reclamatii stau in alt document: le citesc inainte de a deschide fereastra */
     if (r && r.nl && !liniiCitite) return L.reclLiniiCiteste(r).then(function (li) { formReclamatie(r, li); }, arataEroare);
     var nou = !r; r = r || { dp: SC.azi() };
-    var ro = !poateRecl();   /* doar vizualizare pentru cei care nu inregistreaza reclamatii */
+    /* Receptia (si Administratorul) lucreaza cu toata reclamatia; Transportul o inregistreaza si anunta returul, cu campurile lui;
+       ceilalti — si Transportul dupa ce returul a fost primit sau reclamatia inchisa — doar o vad */
+    var full = poateRecl(), tr = !full && L.reclPoateTransport(rol(), nou ? null : r);
+    var ro = !full && !tr;
     if (ro && nou) return;
     var linii = (liniiCitite || []).map(function (x) { return { c: x.c || '', q: x.q == null ? '' : x.q, l: x.l || '', d: x.d || '' }; }), art = null;
     var clienti = SC.config.clienti.concat(r.cl && SC.config.clienti.indexOf(r.cl) < 0 ? [r.cl] : []);
@@ -3942,11 +3956,12 @@
       var rest = liste.motive.filter(function (m) { return motiveAlese.indexOf(m) < 0; });
       rad.querySelector('#reclMoAdauga').innerHTML = '<option value="" disabled hidden selected>' + (motiveAlese.length ? '+ adaugă încă un motiv…' : 'alege motivul…') + '</option>' + rest.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
     }
-    var html = '<div class="grila">' +
+    var html = (tr ? '<div class="mic" style="margin-bottom:8px">Completezi avizul, data, motivul, baxurile, observația și, dacă e cazul, returul. Restul îl completează Recepția.</div>' : '') + '<div class="grila">' +
       '<label class="camp"><span>Nr aviz — sau nr. TRA / nr. auto</span><input type="text" data-r="av" value="' + esc(r.av || '') + '" autocomplete="off" placeholder="aviz, TRA sau nr. auto"></label>' +
       '<label class="camp"><span>Data primire reclamație</span><input type="date" data-r="dp" value="' + esc(r.dp || '') + '"></label>' +
       '<div class="camp lat2"><span>Motiv reclamație — unul sau mai multe</span><div class="recl-alese" id="reclMoAlese"></div><select id="reclMoAdauga" aria-label="Adaugă motiv"></select></div>' +
       '<label class="camp"><span>Nr baxuri reclamate</span><input type="number" data-r="bx" min="0" step="1" value="' + (SC.esteNum(r.bx) ? r.bx : '') + '"></label>' +
+      '<label class="camp lat2"><span>Observație transport</span><input type="text" data-r="ot" value="' + esc(r.ot || '') + '" autocomplete="off"></label>' +
       '<label class="camp"><span>Status</span><select data-r="s"><option value="Deschisa">Deschisă</option><option value="Inchisa"' + (L.reclStatus(r) === 'Inchisa' ? ' selected' : '') + '>Închisă</option></select></label>' +
       ales('rs', 'Responsabil', liste.responsabil) +
       ales('ed', 'Departament responsabil', liste.departament) +
@@ -3959,9 +3974,20 @@
       '<label class="camp lat2"><span>Denumire client (destinatar)</span><input type="text" data-r="de" value="' + esc(r.de || '') + '"></label>' +
       '<label class="camp"><span>Data livrare marfă</span><input type="date" data-r="dl" value="' + esc(String(r.dl || '').slice(0, 10)) + '"></label></div>' +
       '<div id="reclAvertDl" class="ascuns" role="alert" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e"></div>' +
+      /* returul: il anunta Transportul (sau il adauga Receptia), il confirma Receptia la primire */
+      '<div class="recl-pv" id="reclRetur"><b>Retur</b> <span class="mic">— marfa se întoarce în depozit</span>' +
+      '<label class="bifa"><input type="checkbox" id="reclRt"' + (r.rt ? ' checked' : '') + '> Șoferul se întoarce cu retur</label>' +
+      '<div id="reclRtZona"><div class="grila"><label class="camp"><span>Nr. auto anunțat</span><input type="text" data-r="rna" value="' + esc(r.rna || '') + '" autocomplete="off"></label>' +
+      '<label class="camp lat2"><span>Șofer anunțat</span><input type="text" data-r="rso" value="' + esc(r.rso || '') + '" autocomplete="off"></label>' +
+      '<label class="camp"><span>Așteptat la data</span><input type="date" data-r="rda" value="' + esc(r.rda || '') + '"></label></div>' +
+      (r.rt ? '<div class="mic" style="margin-top:4px">Retur anunțat de ' + esc(returCine(r)) + (r.rct ? ' la ' + esc(tmsMoment(r.rct)) : '') + '.</div>' : '') +
+      '<div id="reclRpZona"' + (full || r.rpt ? '' : ' class="ascuns"') + '><div class="mic" style="margin:8px 0 4px">La primire — cine a adus efectiv marfa (poate fi altă mașină sau alt șofer decât cei anunțați):</div>' +
+      '<div class="grila"><label class="camp"><span>Adus cu — nr. auto</span><input type="text" data-r="rpna" value="' + esc(r.rpna || '') + '" autocomplete="off" placeholder="cel anunțat, dacă nu scrii altul"></label>' +
+      '<label class="camp lat2"><span>Adus de — șofer</span><input type="text" data-r="rpso" value="' + esc(r.rpso || '') + '" autocomplete="off" placeholder="cel anunțat, dacă nu scrii altul"></label></div></div>' +
+      (r.rpt ? '<div class="mic" style="margin-top:4px"><b>Retur primit</b> ' + esc(tmsMoment(r.rpt)) + ', confirmat de ' + esc(r.rpu || '?') + '.</div>' : '') + '</div></div>' +
       '<div id="reclPv" class="recl-pv ascuns"><b>PV de retur</b> <span class="mic">— articolele returnate; numărul de baxuri devine suma lor</span>' +
       '<label class="bifa"><input type="checkbox" id="reclRi"' + (r.ri ? ' checked' : '') + '> Retur integral — fără coduri SAP; pe PV apare „Retur integral” cu numărul de baxuri scris sus</label>' +
-      '<div id="reclLiniiZona"><div id="reclLinii"></div><div class="rand-form" style="margin-top:6px"><button type="button" class="btn mic" id="reclLinieNoua">+ Adaugă articol</button><span class="mic" id="reclLiniiInfo"></span></div></div>' +
+      '<div id="reclLiniiZona"><div id="reclLinii"></div><div id="reclSug" class="recl-sug ascuns"></div><div class="rand-form" style="margin-top:6px"><button type="button" class="btn mic" id="reclLinieNoua">+ Adaugă articol</button><span class="mic" id="reclLiniiInfo"></span></div></div>' +
       '<div class="grila" style="margin-top:10px"><label class="camp"><span>Număr PV</span><input type="number" data-r="pv" min="1" step="1" value="' + (r.pv || r.n || '') + '" placeholder="numărul reclamației"></label>' +
       '<label class="camp"><span>Data PV</span><input type="date" data-r="pvd" value="' + esc(r.pvd || '') + '"></label></div>' +
       '<div class="mic" style="margin-top:4px">Numărul PV este numărul reclamației, dacă nu scrii altul. Data PV se pune singură la prima tipărire.</div></div>';
@@ -3990,14 +4016,14 @@
       return '<input type="text" data-li="' + i + '" data-f="d" value="' + esc(x.d || '') + '" placeholder="' + indiciu(x) + '">';
     }
     function liniiArata(rad) {
-      rad.querySelector('#reclLinii').innerHTML = linii.length ? '<table class="simplu"><tr><th style="width:36px">Nr</th><th style="width:130px">Cod SAP</th><th>Denumire articol</th><th style="width:110px">Cantitate (bax)</th><th style="width:140px">Lot</th><th style="width:34px"></th></tr>' +
+      rad.querySelector('#reclLinii').innerHTML = linii.length ? '<table class="simplu"><tr><th style="width:36px">Nr</th><th style="width:170px">Cod — sau o parte din denumire</th><th>Denumire articol</th><th style="width:110px">Cantitate (bax)</th><th style="width:140px">Lot</th><th style="width:34px"></th></tr>' +
         linii.map(function (x, i) {
-          return '<tr><td class="nr">' + (i + 1) + '</td><td><input type="text" data-li="' + i + '" data-f="c" value="' + esc(x.c) + '" autocomplete="off"></td><td data-den="' + i + '">' + celulaDen(x, i) + '</td>' +
+          return '<tr><td class="nr">' + (i + 1) + '</td><td><input type="text" data-li="' + i + '" data-f="c" value="' + esc(x.c) + '" autocomplete="off" placeholder="cod sau denumire"></td><td data-den="' + i + '">' + celulaDen(x, i) + '</td>' +
             '<td><input type="number" data-li="' + i + '" data-f="q" min="0" step="1" value="' + esc(x.q) + '"></td><td><input type="text" data-li="' + i + '" data-f="l" value="' + esc(x.l) + '" autocomplete="off"></td>' +
             '<td><button type="button" class="btn mic" data-lx="' + i + '" title="Scoate articolul" aria-label="Scoate articolul ' + (i + 1) + '">×</button></td></tr>';
         }).join('') + '</table>' : '';
-      rad.querySelector('#reclLinieNoua').disabled = ro || linii.length >= L.RECL_PV_LINII;
-      if (ro) Array.prototype.forEach.call(rad.querySelectorAll('#reclLinii input, #reclLinii button'), function (c) { c.disabled = true; });
+      rad.querySelector('#reclLinieNoua').disabled = ro || tr || linii.length >= L.RECL_PV_LINII;
+      if (ro || tr) Array.prototype.forEach.call(rad.querySelectorAll('#reclLinii input, #reclLinii button'), function (c) { c.disabled = true; });
       totalBax(rad);
     }
     function liniiBune() { return linii.filter(function (x) { return String(x.c).trim() || String(x.q).trim() || String(x.l).trim() || String(x.d).trim(); }); }
@@ -4008,8 +4034,32 @@
       if (cu) bx.value = liniiBune().reduce(function (s, x) { return s + (+x.q || 0); }, 0);
       rad.querySelector('#reclLiniiInfo').textContent = linii.length ? liniiBune().length + ' din cel mult ' + L.RECL_PV_LINII + ' articole pe un PV' : '';
     }
+    /* cautarea articolului dupa cod sau dupa o parte din denumire: potrivirile apar sub tabel si se aleg cu un click */
+    function sugArata(rad, i) {
+      var cutie = rad.querySelector('#reclSug'), x = linii[i], text = x ? String(x.c).trim() : '';
+      if (!x || !art || !art.n || denumire(x) != null || text.length < 2) { cutie.classList.add('ascuns'); cutie.innerHTML = ''; return; }
+      var rez = L.articoleCauta(art, text, 12);
+      if (!rez.lista.length) { cutie.classList.add('ascuns'); cutie.innerHTML = ''; return; }
+      cutie.innerHTML = '<div class="mic">Articolul ' + (i + 1) + ' — potriviri pentru „' + esc(text) + '” (alege cu un click):</div>' +
+        rez.lista.map(function (a) { return '<button type="button" data-sug="' + esc(a.c) + '" data-sl="' + i + '"><b>' + esc(a.c) + '</b> — ' + esc(a.d) + '</button>'; }).join('') +
+        (rez.total > rez.lista.length ? '<div class="mic">… și încă ' + (rez.total - rez.lista.length) + '. Scrie mai mult ca să restrângi.</div>' : '');
+      cutie.classList.remove('ascuns');
+    }
+    /* returul: zona cu masina si soferul, butonul de confirmare */
+    function areRetur(rad) { return rad.querySelector('#reclRt').checked; }
+    function returArata(rad, bifatAcum) {
+      var da = areRetur(rad), bt = rad.parentNode.querySelector('.rt-btn');
+      rad.querySelector('#reclRtZona').classList.toggle('ascuns', !da);
+      if (bt) bt.classList.toggle('ascuns', !da || !!r.rpt);
+      if (da && bifatAcum) {
+        /* de obicei vine inapoi masina care a dus comanda: o propun, dar se poate schimba */
+        var o = SC.comenzi.filter(function (c) { return c.n === nrc; })[0];
+        if (o && !el(rad, 'rna').value.trim() && o.na) el(rad, 'rna').value = o.na;
+        if (o && !el(rad, 'rso').value.trim() && o.so) el(rad, 'rso').value = o.so;
+      }
+    }
     function pvArata(rad) {
-      var da = arePv(rad), bt = rad.parentNode.querySelector('.pv-btn');
+      var da = arePv(rad) && !tr, bt = rad.parentNode.querySelector('.pv-btn');
       rad.querySelector('#reclPv').classList.toggle('ascuns', !da);
       if (bt) bt.classList.toggle('ascuns', !da);
       rad.querySelector('#reclLiniiZona').classList.toggle('ascuns', retInt(rad));
@@ -4047,42 +4097,61 @@
     }
     function citeste(rad) {
       var x = { n: r.n, an: r.an, nrc: nrc };
-      ['av', 'dp', 'cl', 'de', 'dl', 's', 'fi', 'ob', 'rs', 'ed', 'co'].forEach(function (k) { x[k] = el(rad, k).value.trim(); });
+      ['av', 'dp', 'cl', 'de', 'dl', 's', 'fi', 'ob', 'rs', 'ed', 'co', 'ot'].forEach(function (k) { x[k] = el(rad, k).value.trim(); });
       x.mo = motiveAlese.join('; ');
       var b = el(rad, 'bx').value.trim(); x.bx = b === '' ? '' : +b;
       /* avizul se pastreaza scris ca in comanda gasita („av 71350” -> „AV000071350”) */
       var o = L.reclComenzi(x.av).filter(function (c) { return c.n === nrc; })[0];
       if (o) x.av = String(o.nc); else x.nrc = 0;
-      /* PV: doar pentru clientul care are PV; la ceilalti articolele si numarul PV se golesc */
-      if (arePv(rad)) {
-        x.ri = retInt(rad);
-        x.li = x.ri ? [] : liniiBune().map(function (l) { var y = { c: L.articolCheie(l.c), q: +l.q }; if (String(l.l).trim()) y.l = String(l.l).trim(); if (denumire(l) == null && String(l.d).trim()) y.d = String(l.d).trim(); return y; });
-        var pv = el(rad, 'pv').value.trim(); x.pv = pv === '' ? 0 : +pv; x.pvd = el(rad, 'pvd').value;
-      } else { x.ri = false; x.li = []; x.pv = 0; x.pvd = ''; }
+      /* returul; cine l-a anuntat prima oara se tine minte separat */
+      x.rt = areRetur(rad);
+      ['rna', 'rso', 'rda', 'rpna', 'rpso'].forEach(function (k) { x[k] = x.rt ? el(rad, k).value.trim() : ''; });
+      if (x.rna) x.rna = x.rna.toUpperCase();
+      if (x.rpna) x.rpna = x.rpna.toUpperCase();
+      if (x.rt && !r.rt) x.rcr = rol();
+      if (tr) {
+        /* Transportul salveaza doar campurile lui; Receptia este anuntata la reclamatie noua si la retur anuntat */
+        var y = { n: x.n, an: x.an, nrc: x.nrc, chei: L.RECL_CHEI_TRANSPORT, rt: x.rt, rcr: x.rcr, notif: nou ? 'recl' : (x.rt && !r.rt ? 'retur' : null) };
+        L.RECL_CHEI_TRANSPORT.forEach(function (k) { y[k] = x[k]; });
+        return y;
+      }
+      x.ri = retInt(rad);
+      x.li = x.ri ? [] : liniiBune().map(function (l) { var y2 = { c: L.articolCheie(l.c), q: +l.q }; if (String(l.l).trim()) y2.l = String(l.l).trim(); if (denumire(l) == null && String(l.d).trim()) y2.d = String(l.d).trim(); return y2; });
+      var pv = el(rad, 'pv').value.trim(); x.pv = pv === '' ? 0 : +pv; x.pvd = el(rad, 'pvd').value;
       return x;
     }
-    /* verificarile de dinaintea salvarii; intoarce datele sau null (cu mesaj) */
-    function verifica(rad, pentruPv) {
-      var x = citeste(rad);
+    /* verificarile de dinaintea salvarii; intoarce datele sau null (cu mesaj). mod: false = doar salvare, 'pv' = si tiparire PV,
+       'retur' = confirmarea primirii returului (cere tot ce cere PV-ul, plus masina si soferul care au adus marfa) */
+    function verifica(rad, mod) {
+      var x = citeste(rad), li = x.li || [];
       if (!x.av) { toast('Completează numărul de aviz.', 'rau'); return null; }
       if (!L.reclComenzi(x.av).length && L.reclComenziCamion(x.av).length) { toast('„' + x.av + '” este un număr de transport sau auto, nu un aviz. Alege comanda din lista de sub câmp.', 'rau'); return null; }
       if (!x.dp) { toast('Completează data primirii reclamației.', 'rau'); return null; }
       if (x.dp > SC.azi()) { toast('Data primirii reclamației nu poate fi în viitor.', 'rau'); return null; }
       if (!x.mo) { toast('Alege cel puțin un motiv al reclamației.', 'rau'); return null; }
       if (x.bx !== '' && (!isFinite(x.bx) || x.bx < 0)) { toast('Numărul de baxuri trebuie să fie un număr pozitiv.', 'rau'); return null; }
-      if (x.li.length > L.RECL_PV_LINII) { toast('Un PV are cel mult ' + L.RECL_PV_LINII + ' articole.', 'rau'); return null; }
-      for (var i = 0; i < x.li.length; i++) {
-        if (!x.li[i].c) { toast('Articolul ' + (i + 1) + ': lipsește codul SAP.', 'rau'); return null; }
-        if (!isFinite(x.li[i].q) || x.li[i].q <= 0) { toast('Articolul ' + (i + 1) + ' (' + x.li[i].c + '): completează cantitatea în baxuri.', 'rau'); return null; }
+      if (li.length > L.RECL_PV_LINII) { toast('Un PV are cel mult ' + L.RECL_PV_LINII + ' articole.', 'rau'); return null; }
+      for (var i = 0; i < li.length; i++) {
+        if (!li[i].c) { toast('Articolul ' + (i + 1) + ': lipsește codul.', 'rau'); return null; }
+        if (art && art.n && denumire({ c: li[i].c }) == null && !li[i].d) { toast('Articolul ' + (i + 1) + ': „' + li[i].c + '” nu este un cod din nomenclator. Alege articolul din potriviri sau scrie denumirea lui.', 'rau'); return null; }
+        if (!isFinite(li[i].q) || li[i].q <= 0) { toast('Articolul ' + (i + 1) + ' (' + li[i].c + '): completează cantitatea în baxuri.', 'rau'); return null; }
       }
       if (x.pv && (!isFinite(x.pv) || x.pv < 1 || x.pv !== Math.floor(x.pv))) { toast('Numărul PV trebuie să fie un număr întreg.', 'rau'); return null; }
-      if (pentruPv) {
-        if (!arePv(rad)) { toast('PV-ul de retur se face doar pentru ' + L.RECL_PV_CLIENT + '.', 'rau'); return null; }
-        if (!x.ri && !x.li.length) { toast('Pentru PV adaugă articolele returnate sau bifează „Retur integral”.', 'rau'); return null; }
+      if (mod === 'retur') {
+        if (!x.rt) { toast('Bifează întâi „Șoferul se întoarce cu retur”.', 'rau'); return null; }
+        if (!x.rpna) x.rpna = x.rna;
+        if (!x.rpso) x.rpso = x.rso;
+        if (!x.rpna) { toast('Completează numărul auto cu care a fost adus returul.', 'rau'); return null; }
+        if (!x.rpso) { toast('Completează șoferul care a adus returul.', 'rau'); return null; }
+      }
+      if (mod) {
+        /* articolele sunt obligatorii, in afara de returul integral */
+        if (!x.ri && !li.length) { toast('Adaugă articolele returnate (le cauți după cod sau denumire) sau bifează „Retur integral”.', 'rau'); return null; }
         if (x.ri && !(x.bx > 0)) { toast('La retur integral completează numărul de baxuri.', 'rau'); return null; }
         if (!x.de) { toast('Pentru PV completează denumirea clientului (destinatarul).', 'rau'); return null; }
         if (!x.co) { toast('Pentru PV alege la „Completat” reprezentantul DSV.', 'rau'); return null; }
         if (!x.pvd) x.pvd = SC.azi();
+        if (mod === 'retur') x.rpConfirma = true;
       }
       return x;
     }
@@ -4102,15 +4171,30 @@
         });
       }
     });
-    if (!ro) butoane.push({ t: 'Salvează', cls: 'pri', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x) : false; } });
+    if (!ro) butoane.push({ t: 'Salvează', cls: 'pri', fn: function (rad) { if (!poateRecl() && !tr) return false; var x = verifica(rad, false); return x ? salveazaCu(x) : false; } });
     /* salveaza si deschide emailul pregatit cu datele reclamatiei (adresele clientului, din Administrare) */
-    if (!ro) butoane.push({ t: 'Salvează și email', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailRecl(rez.r, rez.li || (rez.r.nl ? linii : []), art); }) : false; } });
+    if (full) butoane.push({ t: 'Salvează și email', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailRecl(rez.r); }) : false; } });
     /* PV-ul nu se tipareste singur: doar de la acest buton, care intai salveaza reclamatia */
-    if (!ro) butoane.push({
+    if (full) butoane.push({
       t: 'Salvează și tipărește PV', cls: 'pv-btn ascuns', fn: function (rad) {
         if (!poateRecl()) return false;
-        var x = verifica(rad, true);
+        var x = verifica(rad, 'pv');
         return x ? salveazaCu(x, function (rez) { return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
+      }
+    });
+    /* Receptia confirma ca returul a ajuns: se salveaza cine l-a adus si se tipareste PV-ul pentru sofer */
+    if (full && !r.rpt) butoane.push({
+      t: 'Confirmă primirea returului', cls: 'rt-btn ascuns', fn: function (rad) {
+        if (!poateRecl()) return false;
+        var x = verifica(rad, 'retur');
+        return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
+      }
+    });
+    if (full && r.rpt && rol() === 'admin') butoane.splice(1, 0, {
+      t: 'Anulează primirea returului', fn: function () {
+        return confirma('Anulezi confirmarea de primire a returului de la reclamația nr. ' + r.n + '? Returul redevine „așteptat”; anularea rămâne în jurnal.').then(function (ok) {
+          return ok ? L.reclSalveaza({ n: r.n, an: r.an, chei: [], rpAnuleaza: true }).then(function (rez) { dupa(rez, 'Confirmarea de primire a returului a fost anulată.'); }) : false;
+        });
       }
     });
     modal({
@@ -4138,11 +4222,28 @@
           linii[i][f] = t.value;
           if (f === 'c') { var c = rad.querySelector('[data-den="' + i + '"]'), d = denumire(linii[i]); if (d != null || !c.querySelector('input')) c.innerHTML = celulaDen(linii[i], i); else c.querySelector('input').placeholder = indiciu(linii[i]); }
           if (f === 'q') totalBax(rad);
+          if (f === 'c') sugArata(rad, i);
         });
+        rad.querySelector('#reclLinii').addEventListener('focusin', function (e) { var t = e.target; if (t.dataset && t.dataset.f === 'c') sugArata(rad, +t.dataset.li); });
+        rad.querySelector('#reclSug').addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sug]'); if (!b) return;
+          var k = +b.dataset.sl; if (!linii[k]) return;
+          linii[k].c = b.dataset.sug; linii[k].d = ''; liniiArata(rad); sugArata(rad, -1);
+          var cant = rad.querySelector('[data-li="' + k + '"][data-f="q"]'); if (cant) cant.focus();
+        });
+        /* retur */
+        rad.querySelector('#reclRt').onchange = function () { returArata(rad, true); };
+        returArata(rad, false);
         rad.querySelector('#reclLinii').addEventListener('click', function (e) { var b = e.target.closest('[data-lx]'); if (b) { linii.splice(+b.dataset.lx, 1); liniiArata(rad); } });
         pvArata(rad);
         /* doar vizualizare: nimic nu se poate schimba */
         if (ro) Array.prototype.forEach.call(rad.querySelectorAll('input, select, textarea, button'), function (c) { c.disabled = true; });
+        /* Transport: raman active doar campurile lui */
+        if (tr) Array.prototype.forEach.call(rad.querySelectorAll('input, select, textarea, button'), function (c) {
+          var k = c.dataset ? c.dataset.r : '';
+          var alLui = ['av', 'dp', 'bx', 'ot', 'cl', 'de', 'dl', 'rna', 'rso', 'rda'].indexOf(k) >= 0 || c.id === 'reclMoAdauga' || c.id === 'reclRt' || c.id === 'reclCamion' || c.id === 'reclAlege' || !!c.closest('#reclMoAlese');
+          if (!alLui) c.disabled = true;
+        });
       }
     });
   }
@@ -4186,7 +4287,7 @@
           poza('logo', 'Sigla (sus, în stânga)', 'PNG sau JPG.') + poza('stampila', 'Ștampila (jos, lângă reprezentant)', 'De preferat PNG cu fundal transparent.') + '</div>' +
           '<div class="mic" style="margin-top:6px">Imaginile se păstrează în baza de date a aplicației și le văd doar utilizatorii conectați; nu ajung în codul public de pe GitHub. Se salvează cu butonul „Salvează”.</div>' +
           '<div class="recl-pv"><b>Nomenclatorul de articole</b><div id="pvArt" style="margin:6px 0"></div><button type="button" class="btn" id="pvArtImport">Importă din Excel…</button>' +
-          '<div class="mic" style="margin-top:4px">Fișierul trebuie să aibă o foaie cu coloanele „Cod SAP” și „Descriere material” una lângă alta (foaia „Date” din modelul de PV). Importul înlocuiește tot nomenclatorul și se salvează pe loc.</div></div>',
+          '<div class="mic" style="margin-top:4px">Fișierul trebuie să aibă o foaie cu o coloană de cod („Cod SAP”, „Cod”, „Material”…) urmată imediat de una de denumire („Descriere material”, „Denumire”…), cu numele lor pe primul rând. Poți importa pe rând fișierul fiecărui client: articolele se adaugă la cele existente. Importul se salvează pe loc.</div></div>',
         butoane: [{ t: 'Închide', v: null }, {
           t: 'Salvează', cls: 'pri', fn: function (rad) {
             if (!eAdmin()) return false;
@@ -4207,13 +4308,23 @@
             var citit;
             alegeFisier().then(citesteFisier).then(function (wb) {
               citit = L.articoleDinExcel(wb);
-              if (!citit) throw L.eroare('Nu am găsit în fișier o foaie care să aibă în prima linie coloanele „Cod SAP” și „Descriere material”, una lângă alta.');
+              if (!citit) throw L.eroare('Nu am găsit în fișier o foaie care să aibă în prima linie o coloană de cod („Cod SAP”, „Cod”, „Material”…) urmată imediat de una de denumire („Descriere material”, „Denumire”…).');
               if (!citit.n) throw L.eroare('Foaia „' + citit.foaie + '” nu conține niciun articol.');
-              return confirma('Foaia „' + citit.foaie + '”: ' + citit.n + ' coduri de articol' + (citit.repetate ? ' (' + citit.repetate + ' rânduri cu coduri repetate — a rămas prima denumire)' : '') + '.\n\n' +
-                (art.n ? 'Nomenclatorul de acum (' + art.n + ' coduri) va fi înlocuit.' : 'Nomenclatorul este gol acum.') + ' Import?');
-            }).then(function (ok) {
-              if (!ok) return;
-              return L.articoleSalveaza(citit.a, citit.n).then(function (d) { art = d; recl.art = Promise.resolve(d); arataArt(rad); toast('Nomenclatorul a fost importat: ' + d.n + ' coduri.', 'bun'); });
+              /* nomenclatorul tine articolele tuturor clientilor: un import nou se adauga la ce exista (sau inlocuieste tot) */
+              return new Promise(function (gata) {
+                var noi = Object.keys(citit.a).filter(function (c) { return art.a[c] == null; }).length;
+                modal({
+                  titlu: 'Import nomenclator',
+                  html: '<pre class="msg">' + esc('Foaia „' + citit.foaie + '”: ' + citit.n + ' coduri de articol' + (citit.repetate ? ' (' + citit.repetate + ' rânduri cu coduri repetate — a rămas prima denumire)' : '') + '.\n\n' +
+                    (art.n ? 'În nomenclator sunt acum ' + art.n + ' coduri; ' + noi + ' din fișier sunt noi, ' + (citit.n - noi) + ' există deja (li se actualizează denumirea).\n\n„Adaugă” păstrează articolele celorlalți clienți. „Înlocuiește tot” șterge nomenclatorul de acum și pune doar ce este în acest fișier.' : 'Nomenclatorul este gol acum.')) + '</pre>',
+                  butoane: [{ t: 'Renunță', fn: function () { gata(null); return null; } }].concat(art.n ? [{ t: 'Înlocuiește tot', cls: 'rosu', fn: function () { gata('tot'); return null; } }] : []).concat([{ t: art.n ? 'Adaugă la cele existente' : 'Importă', cls: 'pri', fn: function () { gata('adauga'); return null; } }])
+                });
+              });
+            }).then(function (mod) {
+              if (!mod) return;
+              var a = mod === 'adauga' ? Object.assign({}, art.a, citit.a) : citit.a, n = Object.keys(a).length;
+              if (JSON.stringify(a).length > 900000) throw L.eroare('Nomenclatorul ar deveni prea mare pentru un singur document din baza de date (' + n + ' coduri). Importă doar articolele folosite la retururi sau scrie-mi să îl împart pe clienți.');
+              return L.articoleSalveaza(a, n).then(function (d) { art = d; recl.art = Promise.resolve(d); arataArt(rad); toast('Nomenclatorul are acum ' + d.n + ' coduri.', 'bun'); });
             }).catch(arataEroare);
           };
         }
@@ -4243,7 +4354,7 @@
     });
   };
   $('btnReclNoua').onclick = function () {
-    if (!poateRecl()) return;
+    if (!poateRecl() && rol() !== 'transport') return;
     /* numarul nou se da in anul curent: daca e deschis alt an, trec pe cel curent */
     var acum = new Date().getFullYear();
     if (recl.an !== acum || !recl.citit) { recl.an = acum; $('reclAn').value = String(acum); reclIncarca().then(function () { if (recl.citit) formReclamatie(null); }); }
@@ -4253,6 +4364,7 @@
   $('reclCauta').addEventListener('input', function () { if (recl.citit) reclArata(); });
   $('reclClient').onchange = function () { if (recl.citit) reclArata(); };
   $('reclStatus').onchange = function () { if (recl.citit) reclArata(); };
+  $('reclRetur').onchange = function () { if (recl.citit) reclArata(); };
   $('reclAn').onchange = function () { recl.an = +$('reclAn').value; reclIncarca(); };
   $('btnReclReincarca').onclick = function () { reclIncarca(); };
   $('btnReclExport').onclick = function () {

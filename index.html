@@ -257,6 +257,9 @@
   .recl-pv .bifa { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
   .pv-img { max-width: 180px; max-height: 110px; border: 1px dashed var(--line); border-radius: 6px; padding: 4px; background: #fff; display: block; margin: 4px 0; }
   @page pv { size: A4 portrait; margin: 14mm 14mm 12mm; }
+  .recl-sug { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; font-size: 13px; }
+  .recl-sug button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--text); }
+  .recl-sug button:hover, .recl-sug button:focus { background: #e0e7ff; }
   .recl-alese { display: flex; flex-wrap: wrap; gap: 6px; }
   .recl-alese:not(:empty) { margin-bottom: 6px; }
   .recl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #e0e7ff; color: #1e3a8a; font-size: 13px; font-weight: 600; }
@@ -349,6 +352,8 @@
     .pv-rand { margin-top: 6mm; display: grid; grid-template-columns: 20mm 1fr; gap: 3mm; }
     .pv-jos { margin-top: 12mm; display: flex; justify-content: space-between; align-items: flex-start; break-inside: avoid; }
     .pv-jos img { max-height: 36mm; max-width: 42mm; margin-right: 30mm; }
+    .pv-jos.cu-sofer img { margin-right: 0; }
+    .pv-semn { margin-top: 12mm; border-top: 1px solid #000; width: 46mm; font-size: 11px; padding-top: 1mm; }
   }
   @media (max-width: 700px) {
     .unelte input[type=search] { width: 100%; }
@@ -559,6 +564,7 @@
           <input type="search" id="reclCauta" placeholder="Caută aviz, client, destinatar, motiv…" aria-label="Caută reclamație">
           <select id="reclClient" aria-label="Client"><option value="">Toți clienții</option></select>
           <select id="reclStatus" aria-label="Status"><option value="">Toate statusurile</option><option>Deschisa</option><option>Inchisa</option></select>
+          <select id="reclRetur" aria-label="Retur"><option value="">Cu sau fără retur</option><option value="asteptat">Retur așteptat</option><option value="primit">Retur primit</option></select>
           <select id="reclAn" aria-label="Anul"></select>
           <span class="mic" id="reclNumar"></span>
           <span style="flex:1"></span>
@@ -581,12 +587,12 @@
 <div id="cmrPrint"></div>
 <input type="file" id="fisier" class="ascuns" accept=".xlsx,.xlsm,.xls">
 
-<script src="config.js?v=2.70"></script>
-<script src="js/xlsx.full.min.js?v=2.70"></script>
-<script src="js/util.js?v=2.70"></script>
-<script src="js/store.js?v=2.70"></script>
-<script src="js/logic.js?v=2.70"></script>
-<script src="js/cmr-sablon.js?v=2.70"></script>
-<script src="js/ui.js?v=2.70"></script>
+<script src="config.js?v=2.72"></script>
+<script src="js/xlsx.full.min.js?v=2.72"></script>
+<script src="js/util.js?v=2.72"></script>
+<script src="js/store.js?v=2.72"></script>
+<script src="js/logic.js?v=2.72"></script>
+<script src="js/cmr-sablon.js?v=2.72"></script>
+<script src="js/ui.js?v=2.72"></script>
 </body>
 </html>
