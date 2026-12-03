@@ -257,6 +257,23 @@
   .recl-pv .bifa { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
   .pv-img { max-width: 180px; max-height: 110px; border: 1px dashed var(--line); border-radius: 6px; padding: 4px; background: #fff; display: block; margin: 4px 0; }
   @page pv { size: A4 portrait; margin: 14mm 14mm 12mm; }
+  /* PV-ul de retur: aceleasi reguli la tiparire (#tiparire) si la PDF-ul facut de aplicatie (.pv-ecran, desenat in afara ecranului) */
+  .pv-sus { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-weight: 700; font-size: 13px; }
+  .pv-sus img { max-height: 13mm; max-width: 60mm; }
+  .pv-cap { display: grid; grid-template-columns: 26mm 1fr 20mm 34mm; gap: 2.5mm 3mm; align-items: baseline; }
+  .pv-cap b { font-size: 14px; }
+  .pv-rand { margin-top: 6mm; display: grid; grid-template-columns: 20mm 1fr; gap: 3mm; }
+  .pv-jos { margin-top: 12mm; display: flex; justify-content: space-between; align-items: flex-start; break-inside: avoid; }
+  .pv-jos img { max-height: 36mm; max-width: 42mm; margin-right: 30mm; }
+  .pv-jos.cu-sofer img { margin-right: 0; }
+  .pv-semn { margin-top: 12mm; border-top: 1px solid #000; width: 46mm; font-size: 11px; padding-top: 1mm; }
+  .pv-ecran { position: fixed; left: -10000px; top: 0; width: 794px; min-height: 1123px; padding: 14mm 14mm 12mm; box-sizing: border-box; background: #fff; color: #000; font-size: 13px; }
+  .pv-ecran h1.pv-titlu { text-align: center; font-size: 18px; letter-spacing: .5px; margin: 9mm 0 7mm; }
+  .pv-ecran table { border-collapse: collapse; width: 100%; margin-top: 7mm; }
+  .pv-ecran th, .pv-ecran td { border: 1px solid #444; padding: 4px 6px; text-align: left; }
+  .pv-ecran table.pv-t th { background: #eee; text-align: center; }
+  .pv-ecran table.pv-t td { height: 6.4mm; }
+  .pv-ecran table.pv-t td.c { text-align: center; }
   .recl-sug { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; font-size: 13px; }
   .recl-sug button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--text); }
   .recl-sug button:hover, .recl-sug button:focus { background: #e0e7ff; }
@@ -340,20 +357,11 @@
     #tiparire .semnaturi { display: flex; justify-content: space-between; margin-top: 34px; }
     body.tip-pv #tiparire { page: pv; font-size: 13px; color: #000; }
     .pv-pag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .pv-sus { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-weight: 700; font-size: 13px; }
-    .pv-sus img { max-height: 13mm; max-width: 60mm; }
     #tiparire h1.pv-titlu { text-align: center; font-size: 18px; letter-spacing: .5px; margin: 9mm 0 7mm; }
-    .pv-cap { display: grid; grid-template-columns: 26mm 1fr 20mm 34mm; gap: 2.5mm 3mm; align-items: baseline; }
-    .pv-cap b { font-size: 14px; }
     #tiparire table.pv-t { margin-top: 7mm; }
     #tiparire table.pv-t th { background: #eee; text-align: center; }
     #tiparire table.pv-t td { height: 6.4mm; }
     #tiparire table.pv-t td.c { text-align: center; }
-    .pv-rand { margin-top: 6mm; display: grid; grid-template-columns: 20mm 1fr; gap: 3mm; }
-    .pv-jos { margin-top: 12mm; display: flex; justify-content: space-between; align-items: flex-start; break-inside: avoid; }
-    .pv-jos img { max-height: 36mm; max-width: 42mm; margin-right: 30mm; }
-    .pv-jos.cu-sofer img { margin-right: 0; }
-    .pv-semn { margin-top: 12mm; border-top: 1px solid #000; width: 46mm; font-size: 11px; padding-top: 1mm; }
   }
   @media (max-width: 700px) {
     .unelte input[type=search] { width: 100%; }
@@ -587,12 +595,12 @@
 <div id="cmrPrint"></div>
 <input type="file" id="fisier" class="ascuns" accept=".xlsx,.xlsm,.xls">
 
-<script src="config.js?v=2.75"></script>
-<script src="js/xlsx.full.min.js?v=2.75"></script>
-<script src="js/util.js?v=2.75"></script>
-<script src="js/store.js?v=2.75"></script>
-<script src="js/logic.js?v=2.75"></script>
-<script src="js/cmr-sablon.js?v=2.75"></script>
-<script src="js/ui.js?v=2.75"></script>
+<script src="config.js?v=2.76"></script>
+<script src="js/xlsx.full.min.js?v=2.76"></script>
+<script src="js/util.js?v=2.76"></script>
+<script src="js/store.js?v=2.76"></script>
+<script src="js/logic.js?v=2.76"></script>
+<script src="js/cmr-sablon.js?v=2.76"></script>
+<script src="js/ui.js?v=2.76"></script>
 </body>
 </html>

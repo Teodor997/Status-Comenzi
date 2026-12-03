@@ -108,6 +108,10 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
 - Transportul are și „Salvează și email” (v2.75), pe lângă „Salvează”: deschide un email scurt („Atașat avizul cu diferența”,
   cu motivul reclamației); avizul se atașează de mână. Adresele: Administrare → „Reclamații înregistrate de Transport — adrese de
   email”; dacă nu sunt completate, se folosesc cele de la „Reclamații — adrese de email”.
+- Recepția are „Salvează și email cu PV (PDF)” în locul lui „Salvează și email” (v2.76): fără tipărire, aplicația descarcă
+  PV-ul ca fișier PDF și deschide emailul; fișierul descărcat se trage în email (o pagină web nu poate atașa singură un fișier).
+  PDF-ul se face în browser, cu bibliotecile `js/jspdf.umd.min.js` și `js/html2canvas.min.js` (licență MIT), încărcate doar la
+  prima folosire — **trebuie urcate și ele** odată cu actualizarea.
 - Lista are coloana și filtrul „Retur” (așteptat / primit). Administratorul poate anula o confirmare de primire.
 - **PV-ul se face pentru toți clienții.** Articolul se caută după cod sau după o parte din denumire (potrivirile apar sub tabel).
   Nomenclatorul ține articolele tuturor clienților: la „Setări PV…” se importă pe rând fișierul fiecărui client („Adaugă la cele

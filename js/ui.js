@@ -3889,6 +3889,35 @@
       '<div class="pv-jos' + (sofer || masina ? ' cu-sofer' : '') + '"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') +
       (sofer || masina ? '<div><b>Sofer:</b><br><br><b>' + esc(sofer) + '</b><div class="pv-semn">Semnatura</div></div>' : '') + '</div></div>';
   }
+  /* PV-ul ca fisier PDF, facut in browser (fara tiparire): pagina se deseneaza in afara ecranului, se transforma in imagine
+     (html2canvas) si se pune intr-un PDF A4 (jsPDF). Cele doua biblioteci se incarca doar la prima folosire. */
+  var scripturi = {};
+  function incarcaScript(src) {
+    if (!scripturi[src]) scripturi[src] = new Promise(function (ok, rau) {
+      var s = document.createElement('script'); s.src = src + '?v=' + SC.VERSIUNE;
+      s.onload = function () { ok(); };
+      s.onerror = function () { delete scripturi[src]; rau(L.eroare('Nu am putut încărca ' + src + ' (verifică legătura la internet și că fișierul a fost urcat odată cu actualizarea).')); };
+      document.head.appendChild(s);
+    });
+    return scripturi[src];
+  }
+  function numePv(r) { return ('PV retur ' + L.reclPvNumar(r) + ' - aviz ' + (r.av || '') + ' - ' + (r.de || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110) + '.pdf'; }
+  function pvPdf(r, li) {
+    return Promise.all([reclArticole(), reclPvSetari(), incarcaScript('js/html2canvas.min.js'), incarcaScript('js/jspdf.umd.min.js')]).then(function (v) {
+      var cutie = document.createElement('div'); cutie.className = 'pv-ecran'; cutie.innerHTML = htmlPv(r, li, v[0], v[1]);
+      document.body.appendChild(cutie);
+      var poze = Array.prototype.map.call(cutie.querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () {}) : null; });
+      return Promise.all(poze).then(function () { return window.html2canvas(cutie, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1200 }); }).then(function (canvas) {
+        document.body.removeChild(cutie);
+        var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }), w = 210, h = canvas.height * 210 / canvas.width;
+        if (h > 297) { w = 210 * 297 / h; h = 297; }
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - w) / 2, 0, w, h);
+        var nume = numePv(r);
+        pdf.save(nume);
+        return nume;
+      }, function (e) { if (cutie.parentNode) document.body.removeChild(cutie); throw e; });
+    });
+  }
   function tiparestePv(r, li) {
     return Promise.all([reclArticole(), reclPvSetari()]).then(function (v) {
       $('tiparire').innerHTML = htmlPv(r, li, v[0], v[1]);
@@ -4093,9 +4122,9 @@
       }
     }
     function pvArata(rad) {
-      var da = arePv(rad) && !tr, bt = rad.parentNode.querySelector('.pv-btn');
+      var da = arePv(rad) && !tr;
       rad.querySelector('#reclPv').classList.toggle('ascuns', !da);
-      if (bt) bt.classList.toggle('ascuns', !da);
+      Array.prototype.forEach.call(rad.parentNode.querySelectorAll('.pv-btn'), function (bt) { bt.classList.toggle('ascuns', !da); });
       rad.querySelector('#reclLiniiZona').classList.toggle('ascuns', retInt(rad));
       if (!da) { totalBax(rad); return; }
       if (art) { liniiArata(rad); return; }
@@ -4214,7 +4243,20 @@
     /* salveaza si deschide emailul pregatit cu datele reclamatiei (adresele clientului, din Administrare) */
     /* Transport: emailul lui scurt (avizul cu diferenta se ataseaza de mana); „Salvează” simplu ramane */
     if (tr) butoane.push({ t: 'Salvează și email', fn: function (rad) { var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailReclTransport(rez.r); }) : false; } });
-    if (full) butoane.push({ t: 'Salvează și email', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailRecl(rez.r); }) : false; } });
+    /* fara tiparire: PV-ul se descarca drept PDF si se deschide emailul; fisierul descarcat se trage in email
+       (o pagina web nu poate atasa singura un fisier la emailul deschis din ea) */
+    if (full) butoane.push({
+      t: 'Salvează și email cu PV (PDF)', cls: 'pv-btn ascuns', fn: function (rad) {
+        if (!poateRecl()) return false;
+        var x = verifica(rad, 'pv');
+        return x ? salveazaCu(x, function (rez) {
+          return pvPdf(rez.r, rez.li || []).then(function (nume) {
+            toast('PV-ul a fost descărcat: „' + nume + '”. Trage fișierul din descărcări în emailul care se deschide.', 'bun');
+            emailRecl(rez.r);
+          }, function (e) { arataEroare(e); emailRecl(rez.r); });
+        }) : false;
+      }
+    });
     /* tiparirea PV-ului deschide si emailul pregatit (ca la CMR): intai emailul, apoi fereastra de tiparire */
     function pvSiEmail(rez) {
       emailRecl(rez.r);
