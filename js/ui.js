@@ -3659,6 +3659,27 @@
     if (e && e.catre) return { catre: e.catre, copie: e.copie || '' };
     return { catre: SC.config.reclCatre || '', copie: SC.config.reclCopie || '' };
   }
+  /* emailul Transportului, la inregistrarea reclamatiei: scurt, cu motivul; avizul cu diferenta se ataseaza de mana.
+     Adresele: cele puse pentru Transport in Administrare; daca lipsesc, cele ale reclamatiilor. */
+  function adreseReclTransport(client) {
+    var e = (SC.config.reclTrEmail || {})[String(client || '').toUpperCase()];
+    if (e && e.catre) return { catre: e.catre, copie: e.copie || '' };
+    if (SC.config.reclTrCatre) return { catre: SC.config.reclTrCatre, copie: SC.config.reclTrCopie || '' };
+    return adreseRecl(client);
+  }
+  function emailReclTransport(r) {
+    var cl = String(r.cl || '').toUpperCase(), a = adreseReclTransport(cl);
+    if (!a.catre) {
+      toast('Emailul nu s-a deschis: nu sunt setate adrese de email pentru reclamațiile ' + (cl || 'acestui client') + ' și nici adrese implicite. Administratorul le completează în Administrare → Reclamații — adrese de email.', 'rau');
+      return false;
+    }
+    var corp = ['Buna,', '', 'Atașat avizul cu diferența', '', 'Motiv: ' + L.reclMotive(r.mo).join('; '), '', 'Mulțumesc!'].join('\n');
+    var l = document.createElement('a');
+    l.href = 'mailto:' + adreseMailto(a.catre) + '?' + (a.copie ? 'cc=' + adreseMailto(a.copie) + '&' : '') +
+      'subject=' + encodeURIComponent('Reclamatie nr. ' + r.n + ' - ' + (r.de || r.cl || '') + ' - aviz ' + r.av) + '&body=' + encodeURIComponent(corp);
+    l.click();
+    return true;
+  }
   function emailRecl(r) {
     var cl = String(r.cl || '').toUpperCase(), a = adreseRecl(cl);
     if (!a.catre) {
@@ -4191,13 +4212,20 @@
     });
     if (!ro) butoane.push({ t: 'Salvează', cls: 'pri', fn: function (rad) { if (!poateRecl() && !tr) return false; var x = verifica(rad, false); return x ? salveazaCu(x) : false; } });
     /* salveaza si deschide emailul pregatit cu datele reclamatiei (adresele clientului, din Administrare) */
+    /* Transport: emailul lui scurt (avizul cu diferenta se ataseaza de mana); „Salvează” simplu ramane */
+    if (tr) butoane.push({ t: 'Salvează și email', fn: function (rad) { var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailReclTransport(rez.r); }) : false; } });
     if (full) butoane.push({ t: 'Salvează și email', fn: function (rad) { if (!poateRecl()) return false; var x = verifica(rad, false); return x ? salveazaCu(x, function (rez) { emailRecl(rez.r); }) : false; } });
+    /* tiparirea PV-ului deschide si emailul pregatit (ca la CMR): intai emailul, apoi fereastra de tiparire */
+    function pvSiEmail(rez) {
+      emailRecl(rez.r);
+      return new Promise(function (gata) { setTimeout(function () { tiparestePv(rez.r, rez.li || []).catch(arataEroare).then(gata); }, 400); });
+    }
     /* PV-ul nu se tipareste singur: doar de la acest buton, care intai salveaza reclamatia */
     if (full) butoane.push({
-      t: 'Salvează și tipărește PV', cls: 'pv-btn ascuns', fn: function (rad) {
+      t: 'Salvează, tipărește PV și email', cls: 'pv-btn ascuns', fn: function (rad) {
         if (!poateRecl()) return false;
         var x = verifica(rad, 'pv');
-        return x ? salveazaCu(x, function (rez) { return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
+        return x ? salveazaCu(x, function (rez) { return pvSiEmail(rez); }) : false;
       }
     });
     /* Receptia confirma ca returul a ajuns: se salveaza cine l-a adus si se tipareste PV-ul pentru sofer */
@@ -4205,7 +4233,7 @@
       t: 'Confirmă primirea returului', cls: 'rt-btn ascuns', fn: function (rad) {
         if (!poateRecl()) return false;
         var x = verifica(rad, 'retur');
-        return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
+        return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return pvSiEmail(rez); }) : false;
       }
     });
     if (full && r.rpt && rol() === 'admin') butoane.splice(1, 0, {
@@ -4445,6 +4473,13 @@
       ceRand('', 'Implicit (ceilalți clienți)', { catre: SC.config.reclCatre, copie: SC.config.reclCopie }) +
       SC.config.clienti.map(function (c) { return ceRand(c, c, reE[c] || {}); }).join('') + '</table></div>' +
       '<div class="rand-form" style="margin-top:10px"><button class="btn pri" id="reSalveaza">Salvează adresele</button></div></div>';
+    var rtE = SC.config.reclTrEmail || {};
+    h += '<div class="card"><h2>Reclamații înregistrate de Transport — adrese de email</h2><p>Adresele pentru emailul scurt pe care îl deschide Transportul cu „Salvează și email” (avizul cu diferența se atașează de mână). ' +
+      'Se completează doar dacă sunt altele decât cele de mai sus: un client fără adrese aici le folosește pe cele implicite de aici, iar dacă nici ele nu sunt, pe cele de la „Reclamații — adrese de email”.</p>' +
+      '<div class="derulare-x"><table class="simplu" id="rtTabel" style="width:100%;min-width:640px"><tr><th style="width:170px">Client</th><th>Către</th><th>În copie (CC)</th></tr>' +
+      ceRand('', 'Implicit (ceilalți clienți)', { catre: SC.config.reclTrCatre, copie: SC.config.reclTrCopie }) +
+      SC.config.clienti.map(function (c) { return ceRand(c, c, rtE[c] || {}); }).join('') + '</table></div>' +
+      '<div class="rand-form" style="margin-top:10px"><button class="btn pri" id="rtSalveaza">Salvează adresele</button></div></div>';
 
     var tmsS = SC.config.tms || {}, tmsC = SC.config.tmsClienti || {};
     h += '<div class="card"><h2>Export pentru TMS</h2><p>Valorile fixe din fișierul de import în TMS (furnizorul este depozitul) și numele clienților așa cum sunt scrise în TMS. ' +
@@ -4520,10 +4555,10 @@
       var cfg = Object.assign({}, SC.config, { clienti: clienti, clientGreutateAuto: $('cAuto').value.trim().toUpperCase(), clientiFpp0: $('cFpp0').value.split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean).join(', '), kgPalet: kg, tolerantaPaleti: tol,
         observatii: $('cObs').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) });
       SC.store.tx(function (t) { t.set('meta', 'config', cfg); t.log('Configurare: clienți / reguli modificate'); }).then(function () { toast('Salvat.', 'bun'); }, arataEroare);
-    } else if (b.id === 'ceSalveaza' || b.id === 'reSalveaza') {
-      var pentruRecl = b.id === 'reSalveaza';
+    } else if (b.id === 'ceSalveaza' || b.id === 'reSalveaza' || b.id === 'rtSalveaza') {
+      var pentruRecl = b.id === 'reSalveaza', pentruTr = b.id === 'rtSalveaza';
       var perClient = {}, implicit = { catre: '', copie: '' }, gresit = null;
-      Array.prototype.forEach.call($(pentruRecl ? 'reTabel' : 'ceTabel').querySelectorAll('input[data-ce]'), function (el) {
+      Array.prototype.forEach.call($(pentruTr ? 'rtTabel' : pentruRecl ? 'reTabel' : 'ceTabel').querySelectorAll('input[data-ce]'), function (el) {
         var lista = el.value.split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean);
         lista.forEach(function (adr) { if (!gresit && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adr)) gresit = { el: el, adr: adr }; });
         var v = lista.join('; '), k = el.dataset.ce;
@@ -4532,8 +4567,8 @@
       if (gresit) { gresit.el.focus(); return toast('„' + gresit.adr + '” nu arată ca o adresă de email. Adresele se despart prin „;”.', 'rau'); }
       var faraCatre = Object.keys(perClient).filter(function (k) { return !perClient[k].catre; });
       if (faraCatre.length) return toast(faraCatre[0] + ' are adresă doar la CC. Completează și „Către” sau șterge CC-ul.', 'rau');
-      var cfg3 = Object.assign({}, SC.config, pentruRecl ? { reclCatre: implicit.catre, reclCopie: implicit.copie, reclEmail: perClient } : { cmrCatre: implicit.catre, cmrCopie: implicit.copie, cmrEmail: perClient });
-      SC.store.tx(function (t) { t.set('meta', 'config', cfg3); t.log('Configurare: adresele de email pentru ' + (pentruRecl ? 'reclamații' : 'CMR') + ' modificate'); }).then(function () { toast('Adresele au fost salvate.', 'bun'); }, arataEroare);
+      var cfg3 = Object.assign({}, SC.config, pentruTr ? { reclTrCatre: implicit.catre, reclTrCopie: implicit.copie, reclTrEmail: perClient } : pentruRecl ? { reclCatre: implicit.catre, reclCopie: implicit.copie, reclEmail: perClient } : { cmrCatre: implicit.catre, cmrCopie: implicit.copie, cmrEmail: perClient });
+      SC.store.tx(function (t) { t.set('meta', 'config', cfg3); t.log('Configurare: adresele de email pentru ' + (pentruTr ? 'reclamațiile înregistrate de Transport' : pentruRecl ? 'reclamații' : 'CMR') + ' modificate'); }).then(function () { toast('Adresele au fost salvate.', 'bun'); }, arataEroare);
     } else if (b.id === 'tsModel') {
       alegeFisier().then(citesteFisier).then(function (wb) {
         var v = L.tmsCitesteModel(wb), gasite = 0;
