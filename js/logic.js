@@ -548,7 +548,7 @@
   /* ---------- Reclamatii din livrari ----------
      Un document pe an, meta/recl_AAAA: { n: ultimul numar dat, r: { numar: reclamatie } }.
      Reclamatia: n (Nr crt), an, dp (data primirii), av (nr aviz, cum a fost scris), cl, de (denumire client), dl (data livrarii),
-     mo (motivele, despartite prin „; ”), bx (baxuri), fi (mod de finalizare), ob (observatii), rs (responsabil), ed (departamentul responsabil; pe reclamatiile vechi: 'Da'/'Nu' de la fostul camp „Eroare depozit”), co (completat de), nrc (Nr Crt al comenzii gasite), u/ts (cine si cand a inregistrat), mu/mt (ultima modificare). */
+     mo (motivele, despartite prin „; ”), bx (baxurile reclamate / anuntate), bp (baxurile primite fizic: suma articolelor sau, la retur integral, numarul scris de Receptie), fi (mod de finalizare), ob (observatii), rs (responsabil), ed (departamentul responsabil; pe reclamatiile vechi: 'Da'/'Nu' de la fostul camp „Eroare depozit”), co (completat de), nrc (Nr Crt al comenzii gasite), u/ts (cine si cand a inregistrat), mu/mt (ultima modificare). */
   L.RECL_AN_START = 2026;
   /* listele de pornire (din fisierul „Lista derulanta”); Administratorul le poate schimba la „Liste derulante…” (se tin in meta/config) */
   L.RECL_MOTIVE = ['EAN invalid', 'Marfa lipsa la livrare', 'Marfa neconforma', 'Marfa trimisa in plus la client', 'Retur la cererea clientului', 'Refuz de calitate', 'Marfa inversata',
@@ -698,7 +698,7 @@
           }
           r = JSON.parse(JSON.stringify(r)); r.mu = cine; r.mt = Date.now();
         }
-        var NUME = { dp: 'Data primire', av: 'Nr aviz', cl: 'Client', de: 'Denumire client', dl: 'Data livrare', mo: 'Motiv', bx: 'Baxuri', fi: 'Finalizare', ob: 'Observații', rs: 'Responsabil', ed: 'Departament responsabil', co: 'Completat',
+        var NUME = { dp: 'Data primire', av: 'Nr aviz', cl: 'Client', de: 'Denumire client', dl: 'Data livrare', mo: 'Motiv', bx: 'Baxuri reclamate', bp: 'Baxuri primite fizic', fi: 'Finalizare', ob: 'Observații', rs: 'Responsabil', ed: 'Departament responsabil', co: 'Completat',
           ot: 'Observație transport', rna: 'Retur — nr. auto', rso: 'Retur — șofer', rda: 'Retur — așteptat la', rpna: 'Retur adus cu (nr. auto)', rpso: 'Retur adus de (șofer)' }, p = [];
         /* date.chei = campurile pe care are voie sa le schimbe cel care salveaza (Transportul: doar ale lui); fara ea, toate */
         (date.chei || Object.keys(NUME)).forEach(function (k) {
@@ -756,7 +756,7 @@
       });
     });
   }
-  L.RECL_ANTET = ['Nr crt', 'Data primire reclamatie', 'Client', 'Denumire client', 'Nr aviz', 'Data livrare marfa', 'Motiv reclamatie', 'Nr baxuri reclamate', 'Status', 'Mod finalizare reclamatie', 'Observatii', 'Responsabil', 'Departament responsabil', 'Completat', 'Retur integral', 'Numar PV', 'Data PV', 'Inregistrat de', 'Observatie transport', 'Retur', 'Retur anuntat de', 'Retur - nr auto', 'Retur - sofer', 'Retur asteptat la', 'Retur primit la', 'Retur primit de', 'Adus cu (nr auto)', 'Adus de (sofer)'];
+  L.RECL_ANTET = ['Nr crt', 'Data primire reclamatie', 'Client', 'Denumire client', 'Nr aviz', 'Data livrare marfa', 'Motiv reclamatie', 'Nr baxuri reclamate', 'Status', 'Mod finalizare reclamatie', 'Observatii', 'Responsabil', 'Departament responsabil', 'Completat', 'Retur integral', 'Numar PV', 'Data PV', 'Inregistrat de', 'Observatie transport', 'Retur', 'Retur anuntat de', 'Retur - nr auto', 'Retur - sofer', 'Retur asteptat la', 'Retur primit la', 'Retur primit de', 'Adus cu (nr auto)', 'Adus de (sofer)', 'Nr baxuri primite fizic'];
   /* numele din listele derulante se tin in configurare (meta/config), nu in codul aplicatiei */
   L.reclListe = function () {
     function l(v) { return (Array.isArray(v) ? v : []).map(function (x) { return String(x).trim(); }).filter(Boolean); }
@@ -783,7 +783,7 @@
     var aoa = [L.RECL_ANTET.slice()], l = lista.slice().sort(function (a, b) { return a.n - b.n; });
     function zi(v) { return /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? serialZi(String(v)) : null; }
     l.forEach(function (r) { aoa.push([r.n, zi(r.dp), r.cl || null, r.de || null, r.av != null ? String(r.av) : null, zi(r.dl), r.mo || null, SC.esteNum(r.bx) ? r.bx : null, L.reclStatus(r), r.fi || null, r.ob || null, r.rs || null, r.ed || null, r.co || null, r.ri ? 'Da' : null, r.pvd || r.nl || r.ri ? L.reclPvNumar(r) : null, zi(r.pvd), r.u || null,
-      r.ot || null, r.rpt ? 'Primit' : r.rt ? 'Asteptat' : null, r.rt ? (r.rcu || '') + (r.rcr === 'transport' ? ' (Transport)' : r.rcr === 'receptii' ? ' (Receptie)' : '') : null, r.rna || null, r.rso || null, zi(r.rda), r.rpt ? serialZi(SC.ymd(new Date(r.rpt))) : null, r.rpu || null, r.rpna || null, r.rpso || null]); });
+      r.ot || null, r.rpt ? 'Primit' : r.rt ? 'Asteptat' : null, r.rt ? (r.rcu || '') + (r.rcr === 'transport' ? ' (Transport)' : r.rcr === 'receptii' ? ' (Receptie)' : '') : null, r.rna || null, r.rso || null, zi(r.rda), r.rpt ? serialZi(SC.ymd(new Date(r.rpt))) : null, r.rpu || null, r.rpna || null, r.rpso || null, SC.esteNum(r.bp) ? r.bp : null]); });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
     for (var i = 1; i < aoa.length; i++) {
       [1, 5, 16, 23, 24].forEach(function (c) { var x = ws[XLSX.utils.encode_cell({ r: i, c: c })]; if (x && x.t === 'n') x.z = FMT_REGISTRU.date; });

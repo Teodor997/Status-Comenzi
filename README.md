@@ -99,6 +99,10 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
   primirea returului”: scrie cine a adus efectiv marfa (altă mașină / alt șofer decât cei anunțați, dacă e cazul), iar PV-ul pentru
   șofer se tipărește pe loc, cu șoferul, nr. auto și loc de semnătură. Articolele sunt obligatorii, în afară de „Retur integral”
   (atunci ajunge numărul de baxuri). Recepția poate adăuga și un retur neanunțat; se ține minte cine a anunțat returul.
+- **Baxuri reclamate și baxuri primite (v2.73).** „Nr baxuri reclamate” rămâne cum a fost scris (de Transport sau la
+  înregistrare) și nu se mai schimbă după articole. Recepția trece ce a primit fizic, pe articole (sau, la retur integral, în
+  „Baxuri primite fizic”). Dacă totalul primit diferă de cel reclamat, fereastra avertizează și cere confirmare la salvare; pe PV
+  apar cantitățile primite fizic. Lista și exportul au ambele numere.
 - Lista are coloana și filtrul „Retur” (așteptat / primit). Administratorul poate anula o confirmare de primire.
 - **PV-ul se face pentru toți clienții.** Articolul se caută după cod sau după o parte din denumire (potrivirile apar sub tabel).
   Nomenclatorul ține articolele tuturor clienților: la „Setări PV…” se importă pe rând fișierul fiecărui client („Adaugă la cele

@@ -3851,7 +3851,8 @@
     var a = (art && art.a) || {}, antet = pvAntet(s || {}), randuri = [];
     /* returul: cine a adus efectiv marfa (daca s-a confirmat primirea), altfel cine a fost anuntat */
     var sofer = r.rt ? (r.rpso || r.rso || '') : '', masina = r.rt ? (r.rpna || r.rna || '') : '';
-    if (r.ri) randuri.push(['', 'Retur integral', SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '', '']);
+    /* pe PV apare ce s-a primit fizic: la retur integral numarul scris de Receptie (daca lipseste, cel reclamat) */
+    if (r.ri) randuri.push(['', 'Retur integral', SC.esteNum(r.bp) ? SC.fmtNum(r.bp, 'int') : SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '', '']);
     else li.forEach(function (x) { randuri.push([x.c, a[x.c] || x.d || '', SC.fmtNum(x.q, 'int'), x.l || '']); });
     var goale = Math.max(0, 10 - randuri.length), i;
     for (i = 0; i < goale; i++) randuri.push(['', '', '', '']);
@@ -3922,11 +3923,11 @@
     recl.filtrate = l; recl.afisate = l.slice(0, 500);
     var nDesc = toate.filter(function (r) { return L.reclStatus(r) === 'Deschisa'; }).length;
     $('reclNumar').textContent = (l.length === 1 ? '1 reclamație' : l.length + ' reclamații') + (l.length !== toate.length ? ' din ' + toate.length : '') + ' · ' + (nDesc === 1 ? '1 deschisă' : nDesc + ' deschise') + ' în ' + recl.an + (l.length > 500 ? ' (afișate primele 500 — restrânge căutarea)' : '');
-    $('reclLista').innerHTML = toate.length ? '<table class="simplu"><tr><th class="nr">Nr crt</th><th>Data primire</th><th>Client</th><th>Denumire client</th><th>Nr aviz</th><th>Data livrare</th><th>Motiv reclamație</th><th class="nr">Nr baxuri</th><th>Status</th><th>Retur</th><th>Finalizare</th><th>Observații</th><th>Responsabil</th><th>Departament responsabil</th><th>Completat</th><th class="nr">PV</th></tr>' +
+    $('reclLista').innerHTML = toate.length ? '<table class="simplu"><tr><th class="nr">Nr crt</th><th>Data primire</th><th>Client</th><th>Denumire client</th><th>Nr aviz</th><th>Data livrare</th><th>Motiv reclamație</th><th class="nr">Baxuri reclamate</th><th class="nr">Primite fizic</th><th>Status</th><th>Retur</th><th>Finalizare</th><th>Observații</th><th>Responsabil</th><th>Departament responsabil</th><th>Completat</th><th class="nr">PV</th></tr>' +
       recl.afisate.map(function (r, i) {
         var inchisa = L.reclStatus(r) === 'Inchisa';
         return '<tr class="clic" data-i="' + i + '"><td class="nr">' + r.n + '</td><td>' + esc(SC.fmtDataLunga(r.dp)) + '</td><td>' + esc(r.cl || '') + '</td><td>' + esc(r.de || '') + '</td><td>' + esc(r.av) + '</td><td>' + esc(SC.fmtDataLunga(r.dl)) +
-          '</td><td>' + esc(r.mo || '') + '</td><td class="nr">' + (SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '') + '</td><td>' + (inchisa ? '<span title="Închisă ' + esc(tmsMoment(r.it)) + ' de ' + esc(r.iu || '?') + '">Închisă</span>' : '<b style="color:#b45309">Deschisă</b>') + '</td><td>' + returCelula(r) + '</td><td>' + esc(r.fi || '') + '</td><td>' + esc(r.ob || '') + '</td><td>' + esc(r.rs || '') + '</td><td>' + esc(r.ed || '') + '</td><td title="Înregistrată de ' + esc(r.u || '?') + '">' + esc(r.co || '') + '</td><td class="nr"' + (r.pvd ? ' title="PV din ' + esc(SC.fmtDataLunga(r.pvd)) + '">' + L.reclPvNumar(r) : '>') + '</td></tr>';
+          '</td><td>' + esc(r.mo || '') + '</td><td class="nr">' + (SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '') + '</td><td class="nr"' + (SC.esteNum(r.bp) && SC.esteNum(r.bx) && r.bp !== r.bx ? ' style="color:#b45309;font-weight:700" title="Diferă de baxurile reclamate (' + r.bx + ')"' : '') + '>' + (SC.esteNum(r.bp) ? SC.fmtNum(r.bp, 'int') : '') + '</td><td>' + (inchisa ? '<span title="Închisă ' + esc(tmsMoment(r.it)) + ' de ' + esc(r.iu || '?') + '">Închisă</span>' : '<b style="color:#b45309">Deschisă</b>') + '</td><td>' + returCelula(r) + '</td><td>' + esc(r.fi || '') + '</td><td>' + esc(r.ob || '') + '</td><td>' + esc(r.rs || '') + '</td><td>' + esc(r.ed || '') + '</td><td title="Înregistrată de ' + esc(r.u || '?') + '">' + esc(r.co || '') + '</td><td class="nr"' + (r.pvd ? ' title="PV din ' + esc(SC.fmtDataLunga(r.pvd)) + '">' + L.reclPvNumar(r) : '>') + '</td></tr>';
       }).join('') + '</table>' : '<div class="mic">Nicio reclamație înregistrată în ' + recl.an + '.' + (poateRecl() || rol() === 'transport' ? ' Apasă „+ Reclamație nouă”.' : '') + '</div>';
   }
   function formReclamatie(r, liniiCitite) {
@@ -3985,9 +3986,11 @@
       '<div class="grila"><label class="camp"><span>Adus cu — nr. auto</span><input type="text" data-r="rpna" value="' + esc(r.rpna || '') + '" autocomplete="off" placeholder="cel anunțat, dacă nu scrii altul"></label>' +
       '<label class="camp lat2"><span>Adus de — șofer</span><input type="text" data-r="rpso" value="' + esc(r.rpso || '') + '" autocomplete="off" placeholder="cel anunțat, dacă nu scrii altul"></label></div></div>' +
       (r.rpt ? '<div class="mic" style="margin-top:4px"><b>Retur primit</b> ' + esc(tmsMoment(r.rpt)) + ', confirmat de ' + esc(r.rpu || '?') + '.</div>' : '') + '</div></div>' +
-      '<div id="reclPv" class="recl-pv ascuns"><b>PV de retur</b> <span class="mic">— articolele returnate; numărul de baxuri devine suma lor</span>' +
-      '<label class="bifa"><input type="checkbox" id="reclRi"' + (r.ri ? ' checked' : '') + '> Retur integral — fără coduri SAP; pe PV apare „Retur integral” cu numărul de baxuri scris sus</label>' +
+      '<div id="reclPv" class="recl-pv ascuns"><b>PV de retur</b> <span class="mic">— ce s-a primit fizic, pe articole; pe PV apar aceste cantități. Numărul de baxuri reclamate, de sus, rămâne neschimbat.</span>' +
+      '<label class="bifa"><input type="checkbox" id="reclRi"' + (r.ri ? ' checked' : '') + '> Retur integral — fără coduri; pe PV apare „Retur integral” cu baxurile primite fizic</label>' +
+      '<label class="camp ascuns" id="reclBpCamp" style="max-width:230px;margin-bottom:6px"><span>Baxuri primite fizic</span><input type="number" data-r="bp" min="0" step="1" value="' + (r.ri && SC.esteNum(r.bp) ? r.bp : '') + '"></label>' +
       '<div id="reclLiniiZona"><div id="reclLinii"></div><div id="reclSug" class="recl-sug ascuns"></div><div class="rand-form" style="margin-top:6px"><button type="button" class="btn mic" id="reclLinieNoua">+ Adaugă articol</button><span class="mic" id="reclLiniiInfo"></span></div></div>' +
+      '<div id="reclDif" class="ascuns" role="alert" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e"></div>' +
       '<div class="grila" style="margin-top:10px"><label class="camp"><span>Număr PV</span><input type="number" data-r="pv" min="1" step="1" value="' + (r.pv || r.n || '') + '" placeholder="numărul reclamației"></label>' +
       '<label class="camp"><span>Data PV</span><input type="date" data-r="pvd" value="' + esc(r.pvd || '') + '"></label></div>' +
       '<div class="mic" style="margin-top:4px">Numărul PV este numărul reclamației, dacă nu scrii altul. Data PV se pune singură la prima tipărire.</div></div>';
@@ -4028,11 +4031,21 @@
     }
     function liniiBune() { return linii.filter(function (x) { return String(x.c).trim() || String(x.q).trim() || String(x.l).trim() || String(x.d).trim(); }); }
     /* cu articole, numarul de baxuri este suma lor si nu se mai scrie de mana */
+    /* baxurile primite fizic: suma articolelor sau, la retur integral, numarul scris de Receptie; null daca nu s-a completat nimic */
+    function primite(rad) {
+      if (tr || !arePv(rad)) return null;
+      if (retInt(rad)) { var v = el(rad, 'bp').value.trim(); return v === '' || !isFinite(+v) ? null : +v; }
+      var l = liniiBune(); return l.length ? l.reduce(function (s, x) { return s + (+x.q || 0); }, 0) : null;
+    }
+    /* numarul de baxuri reclamate (scris de Transport sau la inregistrare) nu se mai schimba dupa articole: se arata totalul primit
+       fizic si, daca difera de cel reclamat, un avertisment */
     function totalBax(rad) {
-      var bx = el(rad, 'bx'), cu = arePv(rad) && !retInt(rad) && liniiBune().length > 0;
-      bx.readOnly = cu; bx.title = cu ? 'Suma cantităților din articole' : '';
-      if (cu) bx.value = liniiBune().reduce(function (s, x) { return s + (+x.q || 0); }, 0);
-      rad.querySelector('#reclLiniiInfo').textContent = linii.length ? liniiBune().length + ' din cel mult ' + L.RECL_PV_LINII + ' articole pe un PV' : '';
+      var p = primite(rad), b = el(rad, 'bx').value.trim(), cutie = rad.querySelector('#reclDif');
+      rad.querySelector('#reclBpCamp').classList.toggle('ascuns', !retInt(rad));
+      rad.querySelector('#reclLiniiInfo').textContent = linii.length ? liniiBune().length + ' din cel mult ' + L.RECL_PV_LINII + ' articole pe un PV' + (p != null && !retInt(rad) ? ' · total primit fizic: ' + p + ' baxuri' : '') : '';
+      var difera = p != null && b !== '' && isFinite(+b) && +b !== p;
+      cutie.innerHTML = difera ? '<b>Atenție:</b> s-au reclamat <b>' + (+b) + '</b> baxuri, dar fizic s-au primit <b>' + p + '</b> (' + (p > +b ? 'cu ' + (p - +b) + ' mai multe' : 'cu ' + (+b - p) + ' mai puține') + '). Pe PV apar cele primite fizic.' : '';
+      cutie.classList.toggle('ascuns', !difera);
     }
     /* cautarea articolului dupa cod sau dupa o parte din denumire: potrivirile apar sub tabel si se aleg cu un click */
     function sugArata(rad, i) {
@@ -4118,6 +4131,7 @@
       x.ri = retInt(rad);
       x.li = x.ri ? [] : liniiBune().map(function (l) { var y2 = { c: L.articolCheie(l.c), q: +l.q }; if (String(l.l).trim()) y2.l = String(l.l).trim(); if (denumire(l) == null && String(l.d).trim()) y2.d = String(l.d).trim(); return y2; });
       var pv = el(rad, 'pv').value.trim(); x.pv = pv === '' ? 0 : +pv; x.pvd = el(rad, 'pvd').value;
+      var prim = primite(rad); x.bp = prim == null ? '' : prim;
       return x;
     }
     /* verificarile de dinaintea salvarii; intoarce datele sau null (cu mesaj). mod: false = doar salvare, 'pv' = si tiparire PV,
@@ -4137,6 +4151,7 @@
         if (!isFinite(li[i].q) || li[i].q <= 0) { toast('Articolul ' + (i + 1) + ' (' + li[i].c + '): completează cantitatea în baxuri.', 'rau'); return null; }
       }
       if (x.pv && (!isFinite(x.pv) || x.pv < 1 || x.pv !== Math.floor(x.pv))) { toast('Numărul PV trebuie să fie un număr întreg.', 'rau'); return null; }
+      if (x.bp !== undefined && x.bp !== '' && (!isFinite(x.bp) || x.bp < 0)) { toast('Baxurile primite fizic trebuie să fie un număr pozitiv.', 'rau'); return null; }
       if (mod === 'retur') {
         if (!x.rt) { toast('Bifează întâi „Șoferul se întoarce cu retur”.', 'rau'); return null; }
         if (!x.rpna) x.rpna = x.rna;
@@ -4147,7 +4162,7 @@
       if (mod) {
         /* articolele sunt obligatorii, in afara de returul integral */
         if (!x.ri && !li.length) { toast('Adaugă articolele returnate (le cauți după cod sau denumire) sau bifează „Retur integral”.', 'rau'); return null; }
-        if (x.ri && !(x.bx > 0)) { toast('La retur integral completează numărul de baxuri.', 'rau'); return null; }
+        if (x.ri && !(x.bp > 0)) { toast('La retur integral completează „Baxuri primite fizic”.', 'rau'); return null; }
         if (!x.de) { toast('Pentru PV completează denumirea clientului (destinatarul).', 'rau'); return null; }
         if (!x.co) { toast('Pentru PV alege la „Completat” reprezentantul DSV.', 'rau'); return null; }
         if (!x.pvd) x.pvd = SC.azi();
@@ -4157,9 +4172,12 @@
     }
     function salveazaCu(x, apoi) {
       function salveaza() { return L.reclSalveaza(x).then(function (rez) { dupa(rez, nou ? 'Reclamația a fost înregistrată cu nr. ' + rez.r.n + '.' : 'Reclamația nr. ' + rez.r.n + ' a fost salvată.'); return apoi ? apoi(rez) : undefined; }); }
-      /* marfa care inca nu a fost livrata nu prea are cum sa fie reclamata: intreb inainte de salvare */
-      if (x.dl && x.dl > SC.azi()) return confirma('Atenție: data de livrare (' + SC.fmtDataLunga(x.dl) + ') este după ziua de azi — marfa nu a fost încă livrată.\n\nVerifică numărul de aviz și data livrării. Salvezi reclamația așa?').then(function (ok) { return ok ? salveaza() : false; });
-      return salveaza();
+      /* intrebarile de dinaintea salvarii, una dupa alta: livrare in viitor; baxuri primite fizic diferite de cele reclamate */
+      var intrebari = [];
+      if (x.dl && x.dl > SC.azi()) intrebari.push('Atenție: data de livrare (' + SC.fmtDataLunga(x.dl) + ') este după ziua de azi — marfa nu a fost încă livrată.\n\nVerifică numărul de aviz și data livrării. Salvezi reclamația așa?');
+      if (SC.esteNum(x.bp) && SC.esteNum(x.bx) && x.bp !== x.bx) intrebari.push('Atenție: s-au reclamat ' + x.bx + ' baxuri, dar fizic s-au primit ' + x.bp + ' (' + (x.bp > x.bx ? 'cu ' + (x.bp - x.bx) + ' mai multe' : 'cu ' + (x.bx - x.bp) + ' mai puține') + ').\n\nNumărul reclamat rămâne ' + x.bx + ', iar pe PV apar cele ' + x.bp + ' primite fizic. Salvezi așa?');
+      function urmatoarea(k) { return k >= intrebari.length ? salveaza() : confirma(intrebari[k]).then(function (ok) { return ok ? urmatoarea(k + 1) : false; }); }
+      return urmatoarea(0);
     }
     function dupa(rez, mesaj) { recl.doc = rez.doc; reclArata(); toast(mesaj, 'bun'); if (L.reclLista(rez.doc).length > L.RECL_PRAG) toast('Atenție: sunt peste ' + L.RECL_PRAG + ' reclamații în ' + recl.an + ' — lista se apropie de mărimea maximă a unui document din baza de date. Anunță administratorul aplicației.', 'rau'); }
     var butoane = [{ t: 'Închide', v: null }];
@@ -4211,7 +4229,9 @@
         avertLivrare(rad);
         /* PV */
         el(rad, 'cl').addEventListener('change', function () { pvArata(rad); });
-        rad.querySelector('#reclRi').onchange = function () { pvArata(rad); totalBax(rad); };
+        rad.querySelector('#reclRi').onchange = function () { pvArata(rad); totalBax(rad); if (this.checked) el(rad, 'bp').focus(); };
+        el(rad, 'bx').addEventListener('input', function () { totalBax(rad); });
+        el(rad, 'bp').addEventListener('input', function () { totalBax(rad); });
         rad.querySelector('#reclLinieNoua').onclick = function () {
           if (linii.length >= L.RECL_PV_LINII) return;
           linii.push({ c: '', q: '', l: '', d: '' }); liniiArata(rad);
