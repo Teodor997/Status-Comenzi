@@ -1388,6 +1388,15 @@
   var TMS_TARI = ['germania', 'polonia', 'italia', 'spania', 'grecia', 'ungaria', 'croatia', 'irlanda', 'marea britanie', 'canada', 'sua', 'bulgaria',
     'belgia', 'franta', 'estonia', 'letonia', 'lituania', 'republica moldova', 'moldova', 'austria', 'olanda', 'cehia', 'slovacia', 'slovenia',
     'serbia', 'portugalia', 'suedia', 'danemarca', 'elvetia', 'turcia', 'ucraina', 'finlanda', 'norvegia', 'luxemburg', 'cipru', 'malta'];
+  /* tarile cunoscute de exportul pentru TMS, scrise ca in coloana Judet */
+  L.tari = function () { return TMS_TARI.map(function (t) { return SC.fmtJudet(t); }); };
+  /* textul este un judet din Romania sau o tara cunoscuta? intoarce numele scris corect, altfel '' */
+  L.judetSauTara = function (v) {
+    var j = L.numeJudet(v);
+    if (j) return j;
+    return TMS_TARI.indexOf(SC.normText(v)) >= 0 ? SC.fmtJudet(SC.normText(v) === 'sua' ? 'SUA' : v) : '';
+  };
+  L.judete = function () { return Object.keys(JUDETE_ORASE); };
   L.tmsSetariComplete = function () { var s = SC.config.tms || {}; return L.TMS_SETARI.every(function (c) { return !SC.gol(s[c.k]); }); };
   /* 'anulata' | 'exportata' (marcaj) | 'inTms' (are numar de transport) | 'incheiata' (incarcata / arhivata) | 'faraTransport' | 'deExportat' */
   /* faraMarcaj = true: starea ca si cum comanda n-ar fi fost exportata niciodata (o comanda poate fi exportata de mai multe ori;
@@ -1590,6 +1599,8 @@
     comenzi.forEach(function (o) {
       aoa.push(cols.map(function (c) {
         var v = o[c.k];
+        /* comanda bifata Self-Pick: apare la Nr AUTO, ca in lista din aplicatie */
+        if (c.k === 'na' && o.sp === 'DA') return 'Self-Pick' + (v != null && v !== '' ? ' ' + v : '');
         if (v == null || v === '') return null;
         if (c.typ === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return SC.fmtDataLunga(v);
         if (c.typ === 'dt') return SC.fmtDataLunga(String(v).slice(0, 10)) + String(v).slice(10);

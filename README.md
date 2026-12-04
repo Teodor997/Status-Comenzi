@@ -367,6 +367,10 @@ până acum de mână. Comenzile „doar transport” se adaugă în continuare 
   sau la modificare. Comanda bifată nu intră în exportul pentru TMS și apare în listă cu eticheta „Self-Pick” în celula
   Nr AUTO. Dacă bifa se pune după ce comanda a fost deja exportată sau are număr de transport, aplicația avertizează că
   trebuie anunțat Transportul. Bifa este separată de statusul „Self-Pick”, care se pune la închiderea comenzii.
+- **Import borderou, județ / țară negăsite (v2.78)**: când nici destinatarul, nici orașul nu se găsesc în Adrese, fereastra de import
+  avertizează și cere județul sau țara pe fiecare comandă (cu propuneri). Valoarea rămâne doar pe comanda respectivă. Orașul scris în
+  locul țării este refuzat; o valoare necunoscută sau o căsuță goală cer confirmare.
+  În „Export Excel” din Comenzi (v2.77), comanda bifată are „Self-Pick” în coloana Nr AUTO (urmat de numărul auto, dacă există).
 - **Date lipsă**: fără destinatar, oraș, județ sau dată de livrare comanda nu se exportă (rămâne la numărătoare până se
   completează), decât dacă se bifează explicit. Fără greutate sau paleți se exportă cu celula goală și fereastra spune
   câte sunt de completat în fișier înainte de import.

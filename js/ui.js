@@ -2098,10 +2098,10 @@
       if (b.adreseCorectate) html += '<div class="mic">' + b.adreseCorectate + ' adrese transformate de Excel în dată au fost refăcute ca text (ex. „22 Decembrie 1989”).</div>';
       if (dupaOras) html += '<div class="mic">Județ completat după oraș (destinatar negăsit în Adrese): ' + dupaOras + ' — apare cu roșu în listă.</div>';
       if (faraJudet.length) {
-        html += '<div class="nota atentie">Nu am găsit județul pentru ' + nCom(faraJudet.length) + '. Completează-l aici sau lasă gol:</div><div class="lista-mica"><table class="simplu">' +
+        html += '<div class="nota atentie" role="alert"><b>Atenție: pentru ' + nCom(faraJudet.length) + ' nu am găsit județul sau țara după oraș.</b><br>Scrie la fiecare județul (România) sau țara (ex. Canada, Polonia). Valoarea se trece doar pe comanda respectivă; în Adrese nu se adaugă nimic.</div><div class="lista-mica"><table class="simplu">' +
           faraJudet.map(function (o, i) {
-            return '<tr><td>' + esc(o.nc) + '</td><td>' + esc(o.de) + '<br><span class="mic">' + esc(o.ad) + ' · ' + esc(o.or) + '</span></td><td><input type="text" data-j="' + i + '" placeholder="Județ" style="width:120px"></td></tr>';
-          }).join('') + '</table></div>';
+            return '<tr><td>' + esc(o.nc) + '</td><td>' + esc(o.de) + '<br><span class="mic">' + esc(o.ad) + ' · ' + esc(o.or) + '</span></td><td><input type="text" data-j="' + i + '" list="brJudLista" autocomplete="off" placeholder="Județ sau țară" aria-label="Județ sau țară pentru comanda ' + esc(o.nc) + '" style="width:150px"></td></tr>';
+          }).join('') + '</table></div><datalist id="brJudLista">' + L.tari().concat(L.judete()).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
       }
       if (!noi.length && !rescriu) return alerta('Borderou (' + b.tip + '): ' + fisier.name + '\n\nNicio comandă nouă — toate cele ' + dubluri.length + ' există deja.');
       return modal({
@@ -2120,12 +2120,23 @@
         },
         butoane: [{ t: 'Renunță', v: null }, {
           t: rescriu ? (noi.length ? 'Importă ' + nCom(noi.length) + ' și rescrie cele bifate' : 'Rescrie comenzile bifate') : 'Importă ' + nCom(noi.length), cls: 'pri', fn: function (rad) {
+            /* judetul / tara scrise aici: doar pe comanda respectiva; orasul in locul tarii nu trece */
+            var jGoale = [], jAltele = [], jOras = null;
             Array.prototype.forEach.call(rad.querySelectorAll('[data-j]'), function (el) {
-              var v = el.value.trim(); if (v) faraJudet[+el.dataset.j].ju = v;
+              var v = el.value.trim(), o = faraJudet[+el.dataset.j], bun = L.judetSauTara(v);
+              if (!v) { delete o.ju; jGoale.push(o.nc); return; }
+              o.ju = bun || v;
+              if (bun) return;
+              if (SC.normLoc(v) === SC.normLoc(o.or)) { if (!jOras) jOras = el; } else jAltele.push(o.nc + ': „' + v + '”');
             });
+            if (jOras) { toast('Ai scris orașul în loc de țară. Scrie țara (ex. Canada) sau județul.', 'rau'); jOras.focus(); return false; }
             var deRescris = rescriu ? existente.filter(function (e) { return e.dif.length && bifate[e.o.n]; }) : [];
             if (!noi.length && !deRescris.length) { toast('Nu ai bifat nicio comandă de rescris.', 'rau'); return false; }
-            var intreb = deRescris.length ? confirma('Rescrii ' + nCom(deRescris.length) + ' cu datele din borderou?\n\nDestinatarul, adresa și celelalte valori afișate se înlocuiesc. Valorile vechi rămân doar în jurnalul de modificări.', { da: 'Rescrie', nu: 'Renunță' }) : Promise.resolve(true);
+            var intrebJud = !noi.length || (!jGoale.length && !jAltele.length) ? Promise.resolve(true) : confirma(
+              (jAltele.length ? 'Nu recunosc ca județ sau țară:\n' + jAltele.join('\n') + '\n\n' : '') +
+              (jGoale.length ? 'Rămân fără județ / țară: ' + nCom(jGoale.length) + ' (' + jGoale.slice(0, 8).join(', ') + (jGoale.length > 8 ? '…' : '') + ').\n\n' : '') +
+              'O comandă externă fără țară recunoscută pleacă în fișierul pentru TMS cu țara ROMANIA.\n\nImporți așa?', { da: 'Importă așa', nu: 'Înapoi, completez' });
+            var intreb = intrebJud.then(function (ok) { if (!ok) return false; return deRescris.length ? confirma('Rescrii ' + nCom(deRescris.length) + ' cu datele din borderou?\n\nDestinatarul, adresa și celelalte valori afișate se înlocuiesc. Valorile vechi rămân doar în jurnalul de modificări.', { da: 'Rescrie', nu: 'Renunță' })  : true; });
             return intreb.then(function (da) {
               if (!da) return false;
               var nrNoi = [];
