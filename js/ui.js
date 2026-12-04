@@ -4286,7 +4286,7 @@
       t: 'Confirmă primirea returului', cls: 'rt-btn ascuns', fn: function (rad) {
         if (!poateRecl()) return false;
         var x = verifica(rad, 'retur');
-        return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return pvSiEmail(rez); }) : false;
+        return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
       }
     });
     if (full && r.rpt && rol() === 'admin') butoane.splice(1, 0, {
