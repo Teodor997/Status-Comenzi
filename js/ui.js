@@ -90,7 +90,8 @@
   function rolReal() { var u = SC.store.user; return u ? (u.rolReal || u.rol) : ''; }
   /* Administrator + Operator date: tot ce tine de comenzi, adrese, importuri (poate()).
      Incarcari: doar confirmarea incarcarii.  Transport: doar Nr AUTO. */
-  function poateIncarca() { return rol() === 'admin' || rol() === 'incarcari'; }
+  /* incarca masini: Incarcari, Administratorul si (v2.80) Operatorul de date */
+  function poateIncarca() { return rol() === 'admin' || rol() === 'incarcari' || rol() === 'operator'; }
   function poateTms() { return poate() || rol() === 'transport'; }
   /* fisierul de import in TMS il face Transportul (si Administratorul) */
   function poateTmsExport() { return rol() === 'transport' || rol() === 'admin'; }
@@ -1868,7 +1869,7 @@
   var notifInitial = true, notifVazute = {};
   function veziNotif() { return poate() || rol() === 'incarcari' || rol() === 'transport' || rol() === 'receptii'; }
   /* „tra” (transport modificat) → Incarcari; „rest” (comanda plecata partial, restul de planificat) → Transport; restul (data de livrare schimbata) → Operator */
-  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (x.tip === 'recl' || x.tip === 'retur') ? (r === 'receptii' || r === 'admin') : (r === 'operator' || r === 'admin'); }
+  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'operator' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (x.tip === 'recl' || x.tip === 'retur') ? (r === 'receptii' || r === 'admin') : (r === 'operator' || r === 'admin'); }
   function notifMele() { return SC.notif.filter(notifMea); }
   function notifCand(t) { var z = new Date(t); return SC.fmtDT(SC.ymd(z) + ' ' + SC.p2(z.getHours()) + ':' + SC.p2(z.getMinutes())); }
   function actualizeazaNotificari() {
@@ -1921,7 +1922,7 @@
     if (!veziNotif()) return;
     var noi = notifMele().filter(function (x) { return !x.vz; }).length, r = rol();
     modal({
-      titlu: r === 'incarcari' ? 'Notificări — transporturi modificate' : r === 'transport' ? 'Notificări — comenzi plecate parțial, cu rest de planificat' : r === 'receptii' ? 'Notificări — reclamații și retururi anunțate de Transport' : r === 'operator' ? 'Notificări — date de livrare schimbate de Transport' : 'Notificări', lat: true,
+      titlu: r === 'incarcari' ? 'Notificări — transporturi modificate' : r === 'transport' ? 'Notificări — comenzi plecate parțial, cu rest de planificat' : r === 'receptii' ? 'Notificări — reclamații și retururi anunțate de Transport' : r === 'operator' ? 'Notificări — date de livrare și transporturi modificate' : 'Notificări', lat: true,
       html: '<label class="bifa" style="margin-bottom:8px"><input type="checkbox" id="notifToate"> Arată și cele deja văzute</label><div id="notifLista" data-toate="0">' + htmlNotificari(false) + '</div>' +
         '<div class="mic" style="margin-top:8px">Notificările rămân salvate (datele de livrare și resturile de planificat: două luni; transporturile modificate: ' + L.NOTIF_TRA_ZILE + ' zile). „Am văzut” notează cine și când a luat la cunoștință, pentru toți colegii cu același rol.</div>',
       laDeschidere: function (rad) {
