@@ -288,6 +288,7 @@
   }
   function arataTab(t) {
     stare.tab = t;
+    if (t !== 'reclamatii') reclOpreste();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('activ', b.dataset.tab === t); });
     ['comenzi', 'incarcari', 'kpi', 'adrese', 'reclamatii', 'admin'].forEach(function (x) { $('pag-' + x).classList.toggle('ascuns', x !== t); });
     if (t === 'comenzi') { redeseneaza(); mergiLaFinal(); }
@@ -298,7 +299,7 @@
     else if (t === 'admin') deseneazaAdmin();
   }
   $('taburi').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) arataTab(b.dataset.tab); });
-  $('btnIesire').onclick = function () { SC.store.logout(); };
+  $('btnIesire').onclick = function () { reclOpreste(); SC.store.logout(); };
   function veziCa(r) {
     var u = SC.store.user;
     if (!u || rolReal() !== 'admin' || !SC.ROLURI[r] || r === u.rol) return;
@@ -3946,8 +3947,18 @@
   function reclIncarca() {
     recl.citit = false; $('reclLista').innerHTML = '<div class="mic">Se citesc reclamațiile…</div>'; $('reclNumar').textContent = '';
     var an = recl.an;
-    return L.reclCiteste(an).then(function (d) { if (an !== recl.an) return; recl.doc = d; recl.citit = true; reclArata(); }, function (e) { $('reclLista').innerHTML = ''; arataEroare(e); });
+    /* lista se tine la zi singura cat timp meniul e deschis (v2.81): o reclamatie noua sau modificata de un coleg apare fara „Reîncarcă” */
+    reclOpreste();
+    return new Promise(function (gata) {
+      try {
+        recl.oprire = SC.store.urmaresteDoc('meta', L.reclDoc(an), function (d) {
+          if (an !== recl.an) return;
+          recl.doc = d; recl.citit = true; reclArata(); gata();
+        });
+      } catch (e) { $('reclLista').innerHTML = ''; arataEroare(e); gata(); }
+    });
   }
+  function reclOpreste() { if (recl.oprire) { try { recl.oprire(); } catch (e) { /* deja oprit */ } recl.oprire = null; } }
   function deseneazaReclamatii() {
     var scrie = poateRecl(), adm = rol() === 'admin', trn = rol() === 'transport';
     $('btnReclNoua').classList.toggle('ascuns', !scrie && !trn);

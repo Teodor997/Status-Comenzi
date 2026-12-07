@@ -103,6 +103,8 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
   înregistrare) și nu se mai schimbă după articole. Recepția trece ce a primit fizic, pe articole (sau, la retur integral, în
   „Baxuri primite fizic”). Dacă totalul primit diferă de cel reclamat, fereastra avertizează și cere confirmare la salvare; pe PV
   apar cantitățile primite fizic. Lista și exportul au ambele numere.
+- Lista de reclamații se actualizează singură cât timp meniul Reclamații este deschis (v2.81): o reclamație nouă sau modificată
+  de un coleg apare fără „Reîncarcă”. Urmărirea se oprește la ieșirea din meniu.
 - „Salvează, tipărește PV și email” deschide și emailul pregătit al reclamației (v2.74), ca la CMR. „Confirmă primirea
   returului” doar tipărește PV-ul pentru șofer, fără email (v2.79).
 - Transportul are și „Salvează și email” (v2.75), pe lângă „Salvează”: deschide un email scurt („Atașat avizul cu diferența”,
