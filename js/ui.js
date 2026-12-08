@@ -275,7 +275,47 @@
   $('versiune').textContent = 'v' + SC.VERSIUNE;
   verificaVersiunea(); setInterval(verificaVersiunea, 10 * 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) verificaVersiunea(); });
+  /* ---- fara internet (v2.82): aplicatia ramane deschisa pe ultimele date primite; salvarile asteapta revenirea conexiunii ---- */
+  var ultimSync = '';
+  function arataOffline() {
+    var off = navigator.onLine === false, b = $('bandaOffline');
+    b.classList.toggle('ascuns', !off);
+    if (off) {
+      b.innerHTML = '<b>Fără internet.</b> Vezi ultimele date primite' + (ultimSync ? ' (ora ' + esc(ultimSync) + ')' : '') + ' și poți tipări. <b>Salvările nu merg</b> până revine conexiunea; la revenire aplicația se actualizează singură.';
+      $('sync').classList.add('rau'); $('syncText').textContent = 'fără internet';
+    } else if (ultimSync) { $('sync').classList.remove('rau'); $('syncText').textContent = 'actualizat ' + ultimSync; }
+  }
+  window.addEventListener('offline', arataOffline);
+  window.addEventListener('online', function () { arataOffline(); verificaVersiunea(); });
+  arataOffline();
+  /* copia locala a fisierelor aplicatiei, folosita de sw.js doar cand nu exista internet */
+  function pastreazaLocal() {
+    /* v2.83: pusa deoparte la cererea lui Adrian; se reporneste cu SC.OFFLINE = true (si cu sw.js urcat in repo) */
+    if (!SC.OFFLINE) return;
+    if (!('serviceWorker' in navigator) || !window.caches || !/^https?:/.test(location.protocol)) return;
+    navigator.serviceWorker.register('sw.js').then(function () {
+      if (navigator.onLine === false) return null;
+      var aici = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, ''), v = '?v=' + SC.VERSIUNE;
+      var lista = [aici + 'index.html', aici + 'manifest.json', aici + 'js/jspdf.umd.min.js' + v, aici + 'js/html2canvas.min.js' + v];
+      Array.prototype.forEach.call(document.scripts, function (sc) { if (sc.src && sc.src.indexOf(aici) === 0) lista.push(sc.src); });
+      if (SC.store.mod !== 'demo') lista = lista.concat(SC.FB_FISIERE || []);
+      return caches.open('status-comenzi-1').then(function (c) {
+        return c.keys().then(function (chei) {
+          var am = {};
+          chei.forEach(function (k) {
+            /* fisierele versiunilor vechi nu se mai pastreaza */
+            var m = /[?&]v=([^&]+)/.exec(k.url);
+            if (m && m[1] !== SC.VERSIUNE && k.url.indexOf(aici) === 0) c.delete(k); else am[k.url] = 1;
+          });
+          return Promise.all(lista.filter(function (u) { return !am[u]; }).map(function (u) { return c.add(u).catch(function () { /* se pastreaza la urmatoarea deschidere */ }); }));
+        });
+      });
+    }).catch(function () { /* fara copie locala aplicatia merge ca pana acum */ });
+  }
+  pastreazaLocal();
   function marcheazaSync() {
+    ultimSync = SC.oraAcum();
+    if (navigator.onLine === false) return;
     $('sync').classList.remove('rau');
     $('syncText').textContent = 'actualizat ' + SC.oraAcum();
     if (SC.store.mod !== 'demo') $('banda').className = 'ascuns';
@@ -3898,7 +3938,7 @@
       '<table class="pv-t"><tr><th style="width:10mm">Nr</th><th style="width:26mm">Cod Sap</th><th>Denumire Articol</th><th style="width:24mm">U.M. BAX Cantitate</th><th style="width:28mm">Lot</th></tr>' +
       randuri.map(function (x, k) { return '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td><td class="c">' + esc(x[2]) + '</td><td class="c">' + esc(x[3]) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="pv-rand"><b>Motiv :</b><b>' + esc(L.reclMotive(r.mo).join('; ')) + '</b></div>' +
-      '<div class="pv-rand"><b>Obs :</b><b>' + esc(r.ob || '') + '</b></div>' +
+      '<div class="pv-rand"><b>Finalizare :</b><b>' + esc(r.fi || '') + '</b></div>' +
       '<div class="pv-jos' + (sofer || masina ? ' cu-sofer' : '') + '"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') +
       (sofer || masina ? '<div><b>Sofer:</b><br><br><b>' + esc(sofer) + '</b><div class="pv-semn">Semnatura</div></div>' : '') + '</div></div>';
   }

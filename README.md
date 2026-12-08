@@ -103,6 +103,11 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
   înregistrare) și nu se mai schimbă după articole. Recepția trece ce a primit fizic, pe articole (sau, la retur integral, în
   „Baxuri primite fizic”). Dacă totalul primit diferă de cel reclamat, fereastra avertizează și cere confirmare la salvare; pe PV
   apar cantitățile primite fizic. Lista și exportul au ambele numere.
+- **PV de retur (v2.83)**: sub „Motiv” apare „Finalizare” (modul de finalizare a reclamației), în locul rândului „Obs”.
+- **Fără internet (v2.82, oprită din v2.83 — lăsată deoparte; banda „Fără internet” și mesajul la salvare au rămas)**: fișierul `sw.js` (în rădăcina repo-ului, lângă `index.html`) ține pe fiecare calculator o copie a
+  aplicației, folosită doar când internetul nu răspunde. Aplicația se deschide și la refresh, arată ultimele date primite, tipărește;
+  o bandă roșie anunță „Fără internet”. Salvările sunt refuzate cu mesaj până revine conexiunea. Calculatorul trebuie să fi deschis
+  aplicația cel puțin o dată cu internet, după instalarea acestei versiuni, și utilizatorul să fie deja intrat în cont.
 - Lista de reclamații se actualizează singură cât timp meniul Reclamații este deschis (v2.81): o reclamație nouă sau modificată
   de un coleg apare fără „Reîncarcă”. Urmărirea se oprește la ieșirea din meniu.
 - „Salvează, tipărește PV și email” deschide și emailul pregătit al reclamației (v2.74), ca la CMR. „Confirmă primirea

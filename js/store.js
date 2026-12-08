@@ -7,6 +7,8 @@
   'use strict';
   var SC = window.SC;
   var FB_VER = '10.12.2';
+  /* fisierele Firebase pe care aplicatia le incarca de pe internet; pastrate si local, pentru pornirea fara internet */
+  SC.FB_FISIERE = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(function (x) { return 'https://www.gstatic.com/firebasejs/' + FB_VER + '/' + x; });
   var DOMENIU = '@statuscomenzi.local';
 
   function clona(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
@@ -138,6 +140,7 @@
     return Promise.resolve(uid);
   };
   StoreDemo.prototype.tx = function (fn) {
+    if (navigator.onLine === false) return Promise.reject(faraInternet());
     var self = this, scrieri = {}, jurnal = [];
     var t = {
       get: function (col, id) { return Promise.resolve(clona(self.docs[col + '/' + id]) || null); },
@@ -312,6 +315,7 @@
   };
   StoreFirebase.prototype.tx = function (fn) {
     var self = this;
+    if (navigator.onLine === false) return Promise.reject(faraInternet());
     return this.F.runTransaction(this.db, function (tr) {
       var jurnal = [];
       var t = {
@@ -457,6 +461,7 @@
   };
 
   function raporteaza(e) { if (SC.onEroareSync) SC.onEroareSync(traduce(e)); }
+  function faraInternet() { return eroare('Fără internet: modificarea nu a fost salvată. Încearcă din nou după ce revine conexiunea.'); }
   function traduce(e) {
     if (!e || e.prietenos) return e;
     var c = e.code || '', m;

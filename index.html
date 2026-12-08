@@ -71,6 +71,7 @@
   #bandaRol.ascuns { display: none; }
   #bandaVersiune { background: #c8e6ff; color: #06305c; padding: 8px 12px; font-size: 14px; border-bottom: 2px solid #2b7fd0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
   #bandaVersiune.ascuns { display: none; }
+  #bandaOffline { background: #fde2e0; color: #7a1b15; padding: 8px 12px; font-size: 14px; border-bottom: 2px solid #c9483f; }
   .versiune { font-size: 12px; opacity: .75; white-space: nowrap; }
   #bandaBackup { background: #fff3cd; color: #5c4400; padding: 7px 12px; font-size: 13.5px; border-bottom: 1px solid #e6d28a; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
   #bandaBackup.ascuns { display: none; }
@@ -262,7 +263,7 @@
   .pv-sus img { max-height: 13mm; max-width: 60mm; }
   .pv-cap { display: grid; grid-template-columns: 26mm 1fr 20mm 34mm; gap: 2.5mm 3mm; align-items: baseline; }
   .pv-cap b { font-size: 14px; }
-  .pv-rand { margin-top: 6mm; display: grid; grid-template-columns: 20mm 1fr; gap: 3mm; }
+  .pv-rand { margin-top: 6mm; display: grid; grid-template-columns: 26mm 1fr; gap: 3mm; }
   .pv-jos { margin-top: 12mm; display: flex; justify-content: space-between; align-items: flex-start; break-inside: avoid; }
   .pv-jos img { max-height: 36mm; max-width: 42mm; margin-right: 30mm; }
   .pv-jos.cu-sofer img { margin-right: 0; }
@@ -444,6 +445,7 @@
     </div>
   </header>
   <div id="banda" class="ascuns"></div>
+  <div id="bandaOffline" class="ascuns" role="status"></div>
   <div id="bandaVersiune" class="ascuns" role="status"></div>
   <div id="bandaRol" class="ascuns" role="status"></div>
   <div id="bandaBackup" class="ascuns" role="status"></div>
@@ -595,12 +597,12 @@
 <div id="cmrPrint"></div>
 <input type="file" id="fisier" class="ascuns" accept=".xlsx,.xlsm,.xls">
 
-<script src="config.js?v=2.81"></script>
-<script src="js/xlsx.full.min.js?v=2.81"></script>
-<script src="js/util.js?v=2.81"></script>
-<script src="js/store.js?v=2.81"></script>
-<script src="js/logic.js?v=2.81"></script>
-<script src="js/cmr-sablon.js?v=2.81"></script>
-<script src="js/ui.js?v=2.81"></script>
+<script src="config.js?v=2.83"></script>
+<script src="js/xlsx.full.min.js?v=2.83"></script>
+<script src="js/util.js?v=2.83"></script>
+<script src="js/store.js?v=2.83"></script>
+<script src="js/logic.js?v=2.83"></script>
+<script src="js/cmr-sablon.js?v=2.83"></script>
+<script src="js/ui.js?v=2.83"></script>
 </body>
 </html>
