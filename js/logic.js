@@ -659,6 +659,9 @@
      returului sau inchide reclamatia */
   L.RECL_CHEI_TRANSPORT = ['dp', 'av', 'cl', 'de', 'dl', 'mo', 'bx', 'ot', 'rna', 'rso', 'rda'];
   L.reclPoateTransport = function (rol, r) { return rol === 'transport' && (!r || (!r.rpt && L.reclStatus(r) !== 'Inchisa')); };
+  /* Incarcarile (v2.84) si Operatorul de date (v2.85): confirma primirea unui retur asteptat si scriu cine l-a adus si cate baxuri; restul reclamatiei doar il vad */
+  L.RECL_CHEI_INCARCARI = ['rpna', 'rpso', 'bp'];
+  L.reclPoateIncarcari = function (rol, r) { return (rol === 'incarcari' || rol === 'operator') && !!r && !!r.rt && !r.rpt && L.reclStatus(r) !== 'Inchisa'; };
   /* starea returului: '' (fara retur), 'asteptat', 'primit' */
   L.reclRetur = function (r) { return r && r.rpt ? 'primit' : r && r.rt ? 'asteptat' : ''; };
   L.reclSalveaza = function (date, sterge) {
@@ -719,6 +722,8 @@
         if (date.rpConfirma && !r.rpt) { r.rpt = Date.now(); r.rpu = cine; p.push('Retur confirmat ca primit' + (r.rpna ? ', adus cu ' + r.rpna : '') + (r.rpso ? ', șofer ' + r.rpso : '')); }
         if (date.rpAnuleaza && r.rpt) { delete r.rpt; delete r.rpu; p.push('Confirmarea de primire a returului a fost anulată'); }
         var sv = L.reclStatus(r), sn = date.s === undefined && !nou ? sv : date.s === 'Inchisa' ? 'Inchisa' : 'Deschisa';
+        /* v2.84: cu retur de primit, reclamatia nu se inchide pana nu se confirma primirea lui */
+        if (sn === 'Inchisa' && sv !== 'Inchisa' && r.rt && !r.rpt) throw eroare('Reclamația nr. ' + (r.n || 'nouă') + ' are un retur de primit și nu poate fi închisă până nu se confirmă primirea lui.');
         if (sn !== sv || nou) {
           if (!nou) p.push('Status: ' + sv + ' → ' + sn);
           if (sn === 'Inchisa') { r.s = 'Inchisa'; r.it = Date.now(); r.iu = cine; } else { delete r.s; delete r.it; delete r.iu; }
@@ -741,7 +746,7 @@
         t.set('meta', L.reclDoc(an), d);
         if (date.notif) {
           dn = dn || { e: {} }; dn.e = dn.e || {};
-          dn.e[acumN + '_q' + r.n] = L.curata({ t: acumN, u: cine, tip: date.notif, rn: r.n, an: an, av: r.av, cl: r.cl, de: r.de, mo: r.mo, rt: r.rt ? 1 : 0, rna: r.rna, rso: r.rso, rda: r.rda });
+          dn.e[acumN + '_q' + r.n] = L.curata({ t: acumN, u: cine, tip: date.notif, rn: r.n, an: an, av: r.av, cl: r.cl, de: r.de, mo: r.mo, rt: r.rt ? 1 : 0, rna: r.rna, rso: r.rso, rda: r.rda, rpna: date.notif === 'primit' ? r.rpna : '', rpso: date.notif === 'primit' ? r.rpso : '', bp: date.notif === 'primit' ? r.bp : '' });
           dn.upd = acumN;
           t.set('notificari', lunaN, dn);
         }

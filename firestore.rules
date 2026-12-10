@@ -10,7 +10,7 @@ service cloud.firestore {
     // Incarcari si Transport modifica doar comenzi existente (ce camp anume: limiteaza aplicatia)
     function atingeComenzi() { return activ() && get(caleProfil()).data.rol in ['admin', 'operator', 'incarcari', 'transport']; }
     // reclamatiile din livrari: le inregistreaza Transportul si Receptia (si Administratorul); ce campuri schimba fiecare tine de aplicatie
-    function poateReclama() { return activ() && get(caleProfil()).data.rol in ['admin', 'receptii', 'transport']; }
+    function poateReclama() { return activ() && get(caleProfil()).data.rol in ['admin', 'receptii', 'transport', 'incarcari', 'operator']; }
     function scrieJurnal() { return activ() && get(caleProfil()).data.rol in ['admin', 'operator', 'incarcari', 'transport', 'receptii']; }
     // meta/recl_AAAA (reclamatiile unui an) si meta/reclpv_AAAA_K (articolele pentru PV)
     function docRecl(doc) { return doc.matches('recl(pv)?_.*'); }

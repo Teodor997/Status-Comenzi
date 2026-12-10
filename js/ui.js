@@ -1211,11 +1211,11 @@
       (incPal != null ? '<div class="nota bun" style="margin-top:6px">' + (!cumul ? 'Comanda a' : cuInc.length === grup.length ? 'Comenzile au' : cuInc.length === 1 ? 'O comandă din cele ' + grup.length + ' a' : cuInc.length + ' din cele ' + grup.length + ' comenzi au') + ' plecat deja cu camionul' + (o.di ? ' (' + esc(SC.fmtDT(o.di)) + (o.se ? ', ' + esc(o.se) : '') + ')' : '') +
         '. La încărcare s-au numărat <b>' + incPal + '</b> paleți și <b>' + incAm + '</b> amprente — sunt puse mai jos ca sugestie.</div>' : '') +
       '<div class="grila">' +
-      '<label class="camp"><span>FPP (paleți full)</span><input type="text" id="tFpp" inputmode="numeric" value="' + (SC.esteNum(o.fpp) ? o.fpp : SC.fppImplicit(o)) + '"></label>' +
-      '<label class="camp"><span>Pick (paleți din picking)</span><input type="text" id="tPk" inputmode="numeric" value="' + (SC.esteNum(o.pk) ? o.pk : '') + '"></label>' +
+      '<label class="camp"><span>FPP (paleți full)</span><input type="text" id="tFpp" autocomplete="off" inputmode="numeric" value="' + (SC.esteNum(o.fpp) ? o.fpp : SC.fppImplicit(o)) + '"></label>' +
+      '<label class="camp"><span>Pick (paleți din picking)</span><input type="text" id="tPk" autocomplete="off" inputmode="numeric" value="' + (SC.esteNum(o.pk) ? o.pk : '') + '"></label>' +
       '<label class="camp"><span>Paleți reali (FPP + Pick)</span><input type="text" id="tPr" readonly tabindex="-1" value=""></label>' +
-      '<label class="camp"><span>Amprente paleți</span><input type="text" id="tAm" inputmode="numeric" value="' + (incAm != null ? incAm : SC.esteNum(o.am) ? o.am : '') + '"></label>' +
-      (auto ? '' : '<label class="camp"><span>Greutate finală (kg)</span><input type="text" id="tGf" inputmode="decimal" value="' + (SC.esteNum(o.gf) ? String(o.gf).replace('.', ',') : '') + '"></label>') +
+      '<label class="camp"><span>Amprente paleți</span><input type="text" id="tAm" autocomplete="off" inputmode="numeric" value="' + (incAm != null ? incAm : SC.esteNum(o.am) ? o.am : '') + '"></label>' +
+      (auto ? '' : '<label class="camp"><span>Greutate finală (kg)</span><input type="text" id="tGf" autocomplete="off" inputmode="decimal" value="' + (SC.esteNum(o.gf) ? String(o.gf).replace('.', ',') : '') + '"></label>') +
       '</div>' +
       (cumul ? '' : auto ? '<div class="mic">Greutatea finală se calculează automat: greutate + paleți reali × ' + cfg.kgPalet + ' kg.</div>' :
         (eKandia ? '<div class="nota atentie">Comanda este ' + esc(cfg.clientGreutateAuto) + ', dar Greutatea lipsește, deci greutatea finală se introduce manual.</div>' :
@@ -1910,7 +1910,7 @@
   var notifInitial = true, notifVazute = {};
   function veziNotif() { return poate() || rol() === 'incarcari' || rol() === 'transport' || rol() === 'receptii'; }
   /* „tra” (transport modificat) → Incarcari; „rest” (comanda plecata partial, restul de planificat) → Transport; restul (data de livrare schimbata) → Operator */
-  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'operator' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (x.tip === 'recl' || x.tip === 'retur') ? (r === 'receptii' || r === 'admin') : (r === 'operator' || r === 'admin'); }
+  function notifMea(x) { var r = rol(); return x.tip === 'tra' ? (r === 'incarcari' || r === 'operator' || r === 'admin') : x.tip === 'rest' ? (r === 'transport' || r === 'admin') : (x.tip === 'recl' || x.tip === 'retur' || x.tip === 'primit') ? (r === 'receptii' || r === 'admin') : (r === 'operator' || r === 'admin'); }
   function notifMele() { return SC.notif.filter(notifMea); }
   function notifCand(t) { var z = new Date(t); return SC.fmtDT(SC.ymd(z) + ' ' + SC.p2(z.getHours()) + ':' + SC.p2(z.getMinutes())); }
   function actualizeazaNotificari() {
@@ -1925,6 +1925,7 @@
       if (x.tip === 'tra') toast('Transport modificat (' + x.u + '): ' + [x.nt, x.na].filter(Boolean).join(' / ') + '. Vezi Notificări.');
       else if (x.tip === 'recl') toast('Reclamație nouă de la Transport (' + x.u + '): nr. ' + x.rn + ', aviz ' + x.av + (x.rt ? ' — se întoarce cu retur' : '') + '. Vezi Notificări.');
       else if (x.tip === 'retur') toast('Retur anunțat de Transport (' + x.u + ') la reclamația nr. ' + x.rn + ', aviz ' + x.av + (x.rna ? ' — vine cu ' + x.rna : '') + '. Vezi Notificări.');
+      else if (x.tip === 'primit') toast('Retur primit (confirmat de ' + x.u + '): reclamația nr. ' + x.rn + ', aviz ' + x.av + '. De completat de Recepție. Vezi Notificări.');
       else if (x.tip === 'rest') toast('Încărcare parțială (' + x.u + '): comanda ' + x.nc + ' a plecat doar în parte cu ' + (x.na || '?') + ' — restul trebuie planificat. Vezi Notificări.');
       else toast('Transport (' + x.u + '): comanda ' + x.nc + ' — livrare ' + (x.v ? SC.fmtData(x.v) : '(fără dată)') + ' → ' + SC.fmtData(x.nou));
     });
@@ -1942,6 +1943,10 @@
           despre = 'Transport <button type="button" class="btn mic" data-tra="' + esc(x.nt || x.na || '') + '" title="Arată camionul în tabul Încărcări">' + esc(x.nt || '') + '</button><div class="mic">' + esc(x.na || '') + (x.zi ? ' · ' + esc(SC.fmtDataLunga(x.zi)) : '') + '</div>';
           ce = String(x.txt || '').split(' · ').map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') +
             (x.bt ? '<div class="tr-tip">⚠ Borderoul fusese deja tipărit (' + esc(SC.fmtDT(x.bt)) + '): trebuie tipărit din nou.</div>' : '');
+        } else if (x.tip === 'primit') {
+          despre = 'Reclamația <button type="button" class="btn mic" data-recl="' + esc(x.av || '') + '" title="Arată reclamația în meniul Reclamații">nr. ' + esc(x.rn) + '</button><div class="mic">' + esc(x.cl || '') + (x.de ? ' · ' + esc(x.de) : '') + ' · aviz ' + esc(x.av || '') + '</div>';
+          ce = '<b>Retur primit</b>, confirmat de ' + esc(x.u || '') + (x.rpna || x.rpso ? ': adus cu ' + esc([x.rpna, x.rpso].filter(Boolean).join(', ')) : '') + (SC.esteNum(x.bp) ? ' — ' + SC.fmtNum(x.bp, 'int') + ' baxuri' : '') + '. PV-ul pentru șofer a fost tipărit.' +
+            '<div class="mic">De completat de Recepție: articolele și finalizarea reclamației.</div>';
         } else if (x.tip === 'recl' || x.tip === 'retur') {
           despre = 'Reclamația <button type="button" class="btn mic" data-recl="' + esc(x.av || '') + '" title="Arată reclamația în meniul Reclamații">nr. ' + esc(x.rn) + '</button><div class="mic">' + esc(x.cl || '') + (x.de ? ' · ' + esc(x.de) : '') + ' · aviz ' + esc(x.av || '') + '</div>';
           ce = (x.tip === 'recl' ? '<b>Reclamație nouă</b> înregistrată de Transport' + (x.mo ? ': ' + esc(x.mo) : '') + '.' : '<b>Retur anunțat</b> de Transport.') +
@@ -3928,6 +3933,8 @@
     /* pe PV apare ce s-a primit fizic: la retur integral numarul scris de Receptie (daca lipseste, cel reclamat) */
     if (r.ri) randuri.push(['', 'Retur integral', SC.esteNum(r.bp) ? SC.fmtNum(r.bp, 'int') : SC.esteNum(r.bx) ? SC.fmtNum(r.bx, 'int') : '', '']);
     else li.forEach(function (x) { randuri.push([x.c, a[x.c] || x.d || '', SC.fmtNum(x.q, 'int'), x.l || '']); });
+    /* retur confirmat de Incarcari inainte ca Receptia sa treaca articolele: pe PV apar baxurile primite */
+    if (!r.ri && !li.length && r.rpt && SC.esteNum(r.bp)) randuri.push(['', 'Marfă returnată (detalierea pe articole se face la recepție)', SC.fmtNum(r.bp, 'int'), '']);
     var goale = Math.max(0, 10 - randuri.length), i;
     for (i = 0; i < goale; i++) randuri.push(['', '', '', '']);
     return '<div class="pv-pag"><div class="pv-sus">' + (s && s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + (antet[0] ? '<div>' + esc(antet[0]) + '</div>' : '') + (antet[1] ? '<div>' + esc(antet[1]) + '</div>' : '') + '</div>' +
@@ -3939,7 +3946,7 @@
       randuri.map(function (x, k) { return '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td><td class="c">' + esc(x[2]) + '</td><td class="c">' + esc(x[3]) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="pv-rand"><b>Motiv :</b><b>' + esc(L.reclMotive(r.mo).join('; ')) + '</b></div>' +
       '<div class="pv-rand"><b>Finalizare :</b><b>' + esc(r.fi || '') + '</b></div>' +
-      '<div class="pv-jos' + (sofer || masina ? ' cu-sofer' : '') + '"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') +
+      '<div class="pv-jos' + (sofer || masina ? ' cu-sofer' : '') + '"><div><b>Reprezentant DSV:</b><br><br><b>' + esc(r.co || (r.rpt ? r.rpu : '') || '') + '</b></div>' + (s && s.stampila ? '<img src="' + esc(s.stampila) + '" alt="">' : '<span></span>') +
       (sofer || masina ? '<div><b>Sofer:</b><br><br><b>' + esc(sofer) + '</b><div class="pv-semn">Semnatura</div></div>' : '') + '</div></div>';
   }
   /* PV-ul ca fisier PDF, facut in browser (fara tiparire): pagina se deseneaza in afara ecranului, se transforma in imagine
@@ -3970,6 +3977,44 @@
         return nume;
       }, function (e) { if (cutie.parentNode) document.body.removeChild(cutie); throw e; });
     });
+  }
+  /* fereastra mica a Incarcarilor: cine a adus returul si cate baxuri s-au primit; salveaza confirmarea si tipareste PV-ul */
+  function confirmaReturIncarcari(r, li) {
+    var total = li.length ? li.reduce(function (s, x) { return s + (+x.q || 0); }, 0) : null;
+    var html = '<div class="nota">Reclamația nr. <b>' + esc(r.n) + '</b> · aviz <b>' + esc(r.av || '') + '</b><br>' + esc(r.cl || '') + (r.de ? ' · ' + esc(r.de) : '') +
+      '<br>Motiv: ' + esc(r.mo || '') + (SC.esteNum(r.bx) ? ' · baxuri reclamate: <b>' + SC.fmtNum(r.bx, 'int') + '</b>' : '') +
+      '<br>Retur anunțat: ' + (esc([r.rna, r.rso].filter(Boolean).join(', ')) || '—') + (r.rda ? ', așteptat ' + esc(SC.fmtDataLunga(r.rda)) : '') + '</div>' +
+      '<div class="grila"><label class="camp"><span>Adus cu — nr. auto</span><input type="text" id="riNa" autocomplete="off" value="' + esc(r.rpna || r.rna || '') + '"></label>' +
+      '<label class="camp"><span>Adus de — șofer</span><input type="text" id="riSo" autocomplete="off" value="' + esc(r.rpso || r.rso || '') + '"></label>' +
+      (total == null ? '<label class="camp"><span>Baxuri primite fizic</span><input type="number" id="riBp" min="0" step="1" autocomplete="off" value="' + (SC.esteNum(r.bp) ? r.bp : '') + '"></label>' : '') + '</div>' +
+      (total == null ? '<div class="mic">Articolele le completează Recepția; pe PV-ul pentru șofer apare numărul de baxuri primite.</div>' :
+        '<div class="mic">Articolele sunt deja trecute de Recepție: ' + li.length + (li.length === 1 ? ' linie' : ' linii') + ', ' + total + ' baxuri. Ele apar pe PV.</div>');
+    return modal({
+      titlu: 'Confirmă primirea returului', html: html,
+      butoane: [{ t: 'Renunță', v: false }, {
+        t: 'Confirmă și tipărește PV', cls: 'pri', fn: function (rad) {
+          var na = rad.querySelector('#riNa').value.trim().toUpperCase(), so = rad.querySelector('#riSo').value.trim(), cBp = rad.querySelector('#riBp'), bp;
+          if (!na) { toast('Completează numărul auto cu care a fost adus returul.', 'rau'); return false; }
+          if (!so) { toast('Completează șoferul care a adus returul.', 'rau'); return false; }
+          var x = { n: r.n, an: r.an, chei: ['rpna', 'rpso'], rpna: na, rpso: so, rpConfirma: true, notif: 'primit' };
+          if (!r.pvd) x.pvd = SC.azi();
+          if (cBp) {
+            bp = cBp.value.trim();
+            if (bp === '' || !isFinite(+bp) || +bp <= 0 || +bp !== Math.floor(+bp)) { toast('Completează câte baxuri s-au primit fizic (număr întreg).', 'rau'); return false; }
+            x.chei = L.RECL_CHEI_INCARCARI; x.bp = +bp;
+          }
+          var difera = cBp && SC.esteNum(r.bx) && +bp !== r.bx;
+          return (difera ? confirma('Atenție: s-au reclamat ' + r.bx + ' baxuri, dar ai trecut ' + (+bp) + ' primite fizic.\n\nConfirmi primirea cu ' + (+bp) + ' baxuri?') : Promise.resolve(true)).then(function (ok) {
+            if (!ok) return false;
+            return L.reclSalveaza(x).then(function (rez) {
+              recl.doc = rez.doc; reclArata();
+              toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun');
+              return tiparestePv(rez.r, li).catch(arataEroare).then(function () { return true; });
+            });
+          });
+        }
+      }]
+    }).then(function (v) { return v === true; });
   }
   function tiparestePv(r, li) {
     return Promise.all([reclArticole(), reclPvSetari()]).then(function (v) {
@@ -4244,7 +4289,9 @@
       x.ri = retInt(rad);
       x.li = x.ri ? [] : liniiBune().map(function (l) { var y2 = { c: L.articolCheie(l.c), q: +l.q }; if (String(l.l).trim()) y2.l = String(l.l).trim(); if (denumire(l) == null && String(l.d).trim()) y2.d = String(l.d).trim(); return y2; });
       var pv = el(rad, 'pv').value.trim(); x.pv = pv === '' ? 0 : +pv; x.pvd = el(rad, 'pvd').value;
-      var prim = primite(rad); x.bp = prim == null ? '' : prim;
+      var prim = primite(rad);
+      /* baxurile trecute de Incarcari la confirmarea returului raman pana cand Receptia trece articolele */
+      x.bp = prim == null ? (r.rpt && !r.nl && !r.ri && SC.esteNum(r.bp) ? r.bp : '') : prim;
       return x;
     }
     /* verificarile de dinaintea salvarii; intoarce datele sau null (cu mesaj). mod: false = doar salvare, 'pv' = si tiparire PV,
@@ -4265,6 +4312,11 @@
       }
       if (x.pv && (!isFinite(x.pv) || x.pv < 1 || x.pv !== Math.floor(x.pv))) { toast('Numărul PV trebuie să fie un număr întreg.', 'rau'); return null; }
       if (x.bp !== undefined && x.bp !== '' && (!isFinite(x.bp) || x.bp < 0)) { toast('Baxurile primite fizic trebuie să fie un număr pozitiv.', 'rau'); return null; }
+      /* v2.84: cu retur de primit, reclamatia se inchide doar odata cu (sau dupa) confirmarea primirii */
+      if (x.s === 'Inchisa' && L.reclStatus(r) !== 'Inchisa' && x.rt && !r.rpt && mod !== 'retur') {
+        toast('Reclamația are un retur de primit: nu poate fi închisă până nu se confirmă primirea lui („Confirmă primirea returului”). Dacă returul nu mai vine, scoate bifa „Șoferul se întoarce cu retur”.', 'rau');
+        return null;
+      }
       if (mod === 'retur') {
         if (!x.rt) { toast('Bifează întâi „Șoferul se întoarce cu retur”.', 'rau'); return null; }
         if (!x.rpna) x.rpna = x.rna;
@@ -4340,6 +4392,10 @@
         var x = verifica(rad, 'retur');
         return x ? salveazaCu(x, function (rez) { toast('Returul reclamației nr. ' + rez.r.n + ' a fost confirmat ca primit. Se tipărește PV-ul pentru șofer.', 'bun'); return tiparestePv(rez.r, rez.li || []).catch(arataEroare); }) : false;
       }
+    });
+    /* Incarcarile (v2.84): reclamatia ramane doar de vazut, dar pot confirma primirea returului si tipari PV-ul pentru sofer */
+    if (!full && !tr && !nou && L.reclPoateIncarcari(rol(), r)) butoane.push({
+      t: 'Confirmă primirea returului', cls: 'pri', fn: function () { return confirmaReturIncarcari(r, linii).then(function (ok) { return ok ? undefined : false; }); }
     });
     if (full && r.rpt && rol() === 'admin') butoane.splice(1, 0, {
       t: 'Anulează primirea returului', fn: function () {

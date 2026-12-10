@@ -103,6 +103,11 @@ administrează. Limitarea *pe câmp* (Transport doar Nr AUTO, Încărcări doar 
   înregistrare) și nu se mai schimbă după articole. Recepția trece ce a primit fizic, pe articole (sau, la retur integral, în
   „Baxuri primite fizic”). Dacă totalul primit diferă de cel reclamat, fereastra avertizează și cere confirmare la salvare; pe PV
   apar cantitățile primite fizic. Lista și exportul au ambele numere.
+- **Retururi (v2.84)**: o reclamație cu retur de primit nu poate fi închisă până nu se confirmă primirea lui (sau până nu se scoate
+  bifa „Șoferul se întoarce cu retur”). Rolurile **Încărcări** și **Operator date** (v2.85) văd reclamațiile doar pentru citire, dar la un retur așteptat au butonul
+  „Confirmă primirea returului”: scrie cu ce mașină și ce șofer a venit marfa și câte baxuri s-au primit, apoi se tipărește PV-ul
+  pentru șofer. Recepția primește notificare și completează articolele și finalizarea. **Cere `firestore.rules` din această versiune.**
+- La închiderea comenzii, căsuțele FPP / Pick / Amprente nu mai arată sugestiile browserului (v2.84).
 - **PV de retur (v2.83)**: sub „Motiv” apare „Finalizare” (modul de finalizare a reclamației), în locul rândului „Obs”.
 - **Fără internet (v2.82, oprită din v2.83 — lăsată deoparte; banda „Fără internet” și mesajul la salvare au rămas)**: fișierul `sw.js` (în rădăcina repo-ului, lângă `index.html`) ține pe fiecare calculator o copie a
   aplicației, folosită doar când internetul nu răspunde. Aplicația se deschide și la refresh, arată ultimele date primite, tipărește;
